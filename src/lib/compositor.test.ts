@@ -67,95 +67,132 @@ describe("compositor", () => {
   });
 
   // Runs the generated graphs through the real ffmpeg; skipped when it is not installed.
-  test.if(!!Bun.which("ffmpeg"))("graphs render on real ffmpeg, including silent clips", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "lightshort-"));
-    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  test.if(!!Bun.which("ffmpeg"))(
+    "graphs render on real ffmpeg, including silent clips",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "lightshort-"));
+      afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-    const ffmpeg = (label: string, args: string[]) => {
-      const res = Bun.spawnSync(["ffmpeg", "-v", "error", "-y", ...args]);
-      if (res.exitCode !== 0) throw new Error(`${label}: ${res.stderr.toString()}`);
-    };
-    const encode = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"];
-    const clip = (name: string, lavfi: string, audio?: string) =>
-      ffmpeg(name, [
+      const ffmpeg = (label: string, args: string[]) => {
+        const res = Bun.spawnSync(["ffmpeg", "-v", "error", "-y", ...args]);
+        if (res.exitCode !== 0) throw new Error(`${label}: ${res.stderr.toString()}`);
+      };
+      const encode = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"];
+      const clip = (name: string, lavfi: string, audio?: string) =>
+        ffmpeg(name, [
+          "-f",
+          "lavfi",
+          "-i",
+          lavfi,
+          ...(audio ? ["-f", "lavfi", "-i", audio, "-c:a", "aac"] : []),
+          ...encode,
+          join(dir, name),
+        ]);
+
+      clip("main-silent.mp4", "testsrc=size=1920x1080:rate=30:duration=2");
+      clip(
+        "main-audio.mp4",
+        "testsrc=size=1920x1080:rate=30:duration=2",
+        "sine=frequency=440:sample_rate=44100:duration=2",
+      );
+      clip("cta-silent.mp4", "testsrc=size=1080x1920:rate=30:duration=1");
+      clip(
+        "cta-audio.mp4",
+        "testsrc=size=1080x1920:rate=30:duration=1",
+        "sine=frequency=880:sample_rate=48000:duration=1",
+      );
+      ffmpeg("react.mp4", [
         "-f",
         "lavfi",
         "-i",
-        lavfi,
-        ...(audio ? ["-f", "lavfi", "-i", audio, "-c:a", "aac"] : []),
+        "color=c=0x00FF00:size=1280x720:rate=30:duration=1",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=320x180:rate=30:duration=1",
+        "-filter_complex",
+        "[0:v][1:v]overlay=(W-w)/2:(H-h)/2",
         ...encode,
-        join(dir, name),
+        join(dir, "react.mp4"),
       ]);
 
-    const mainSilent = clip("main-silent.mp4", "testsrc=size=1920x1080:rate=30:duration=2");
-    const mainAudio = clip(
-      "main-audio.mp4",
-      "testsrc=size=1920x1080:rate=30:duration=2",
-      "sine=frequency=440:sample_rate=44100:duration=2",
-    );
-    const ctaSilent = clip("cta-silent.mp4", "testsrc=size=1080x1920:rate=30:duration=1");
-    const ctaAudio = clip(
-      "cta-audio.mp4",
-      "testsrc=size=1080x1920:rate=30:duration=1",
-      "sine=frequency=880:sample_rate=48000:duration=1",
-    );
-    ffmpeg("react.mp4", [
-      "-f",
-      "lavfi",
-      "-i",
-      "color=c=0x00FF00:size=1280x720:rate=30:duration=1",
-      "-f",
-      "lavfi",
-      "-i",
-      "testsrc=size=320x180:rate=30:duration=1",
-      "-filter_complex",
-      "[0:v][1:v]overlay=(W-w)/2:(H-h)/2",
-      ...encode,
-      join(dir, "react.mp4"),
-    ]);
+      const silent: VideoInfo = { w: 1920, h: 1080, fps: 30, dur: 2, audio: false };
+      const cta: VideoInfo = { w: 1080, h: 1920, fps: 30, dur: 1, audio: false };
+      const satisfying = { ...DEFAULT_OPTS, mode: "satisfying" as const };
+      const p = (name: string) => join(dir, name);
+      const runs: [string, Parameters<typeof buildFfmpegArgs>][] = [
+        [
+          "silent main + audio CTA + reaction",
+          [
+            {
+              main: p("main-silent.mp4"),
+              cta: p("cta-audio.mp4"),
+              reaction: p("react.mp4"),
+              output: p("a.mp4"),
+            },
+            silent,
+            DEFAULT_OPTS,
+            { ...cta, audio: true },
+          ],
+        ],
+        [
+          "audio main + silent CTA, satisfying",
+          [
+            {
+              main: p("main-audio.mp4"),
+              cta: p("cta-silent.mp4"),
+              reaction: p("react.mp4"),
+              output: p("b.mp4"),
+            },
+            { ...silent, audio: true },
+            satisfying,
+            cta,
+          ],
+        ],
+        [
+          "silent main + silent CTA + reaction, satisfying",
+          [
+            {
+              main: p("main-silent.mp4"),
+              cta: p("cta-silent.mp4"),
+              reaction: p("react.mp4"),
+              output: p("d.mp4"),
+            },
+            silent,
+            satisfying,
+            cta,
+          ],
+        ],
+        [
+          "silent main only",
+          [{ main: p("main-silent.mp4"), output: p("c.mp4") }, silent, satisfying],
+        ],
+      ];
 
-    const silent: VideoInfo = { w: 1920, h: 1080, fps: 30, dur: 2, audio: false };
-    const cta: VideoInfo = { w: 1080, h: 1920, fps: 30, dur: 1, audio: false };
-    const satisfying = { ...DEFAULT_OPTS, mode: "satisfying" as const };
-    const p = (name: string) => join(dir, name);
-    const runs: [string, Parameters<typeof buildFfmpegArgs>][] = [
-      [
-        "silent main + audio CTA + reaction",
-        [{ main: p("main-silent.mp4"), cta: p("cta-audio.mp4"), reaction: p("react.mp4"), output: p("a.mp4") }, silent, DEFAULT_OPTS, { ...cta, audio: true }],
-      ],
-      [
-        "audio main + silent CTA, satisfying",
-        [{ main: p("main-audio.mp4"), cta: p("cta-silent.mp4"), reaction: p("react.mp4"), output: p("b.mp4") }, { ...silent, audio: true }, satisfying, cta],
-      ],
-      [
-        "silent main + silent CTA + reaction, satisfying",
-        [{ main: p("main-silent.mp4"), cta: p("cta-silent.mp4"), reaction: p("react.mp4"), output: p("d.mp4") }, silent, satisfying, cta],
-      ],
-      ["silent main only", [{ main: p("main-silent.mp4"), output: p("c.mp4") }, silent, satisfying]],
-    ];
+      for (const [label, [paths, info, opts, ctaInfo]] of runs) {
+        const args = buildFfmpegArgs(paths, info, opts, ctaInfo);
+        // Encoding speed/quality is irrelevant to graph validity; keep the check fast.
+        args[args.indexOf("-preset") + 1] = "ultrafast";
+        args[args.indexOf("-crf") + 1] = "30";
+        ffmpeg(label, args);
+        expect(existsSync(paths.output)).toBe(true);
 
-    for (const [label, [paths, info, opts, ctaInfo]] of runs) {
-      const args = buildFfmpegArgs(paths, info, opts, ctaInfo);
-      // Encoding speed/quality is irrelevant to graph validity; keep the check fast.
-      args[args.indexOf("-preset") + 1] = "ultrafast";
-      args[args.indexOf("-crf") + 1] = "30";
-      ffmpeg(label, args);
-      expect(existsSync(paths.output)).toBe(true);
-
-      // With a CTA the output is exactly main + CTA long: silence is padded to the video.
-      if (ctaInfo && Bun.which("ffprobe")) {
-        const probe = Bun.spawnSync([
-          "ffprobe",
-          "-v",
-          "error",
-          "-show_entries",
-          "format=duration",
-          "-of",
-          "csv=p=0",
-          paths.output,
-        ]);
-        expect(Number.parseFloat(probe.stdout.toString())).toBeCloseTo(info.dur + ctaInfo.dur, 0);
+        // With a CTA the output is exactly main + CTA long: silence is padded to the video.
+        if (ctaInfo && Bun.which("ffprobe")) {
+          const probe = Bun.spawnSync([
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
+            paths.output,
+          ]);
+          expect(Number.parseFloat(probe.stdout.toString())).toBeCloseTo(info.dur + ctaInfo.dur, 0);
+        }
       }
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 });

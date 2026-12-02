@@ -15,7 +15,7 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     sourcemap: false,
-    // ponytail: language packs are lazy-loaded shiki chunks; large files are fine for a desktop app
+    // Large UI/motion bundles are acceptable for a bundled desktop app.
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: {

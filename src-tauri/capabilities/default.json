@@ -1,18 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions for LightShort",
-  "windows": [
-    "main"
-  ],
+  "description": "LightShort default permissions",
+  "windows": ["main"],
   "permissions": [
     "core:default",
-    "core:event:default",
     "opener:default",
     "opener:allow-open-path",
-    "opener:allow-reveal-item-in-dir",
-    "dialog:default",
-    "process:default",
+    "dialog:allow-open",
     "process:allow-restart",
     "updater:default"
   ]

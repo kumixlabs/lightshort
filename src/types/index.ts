@@ -1,4 +1,5 @@
 export type Theme = "light" | "dark" | "system";
+export type Locale = "en" | "id";
 export type OverlayMode = "reaction" | "satisfying";
 
 export interface VideoInfo {
@@ -42,6 +43,5 @@ export interface QueueProgress {
 
 export interface AppSettings {
   theme: Theme;
-  /** Check on launch, then download + install in the background. */
-  autoUpdate: boolean;
+  locale: Locale;
 }

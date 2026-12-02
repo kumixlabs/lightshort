@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { useTranslations } from "use-intl";
 
 import { ToastContainer } from "@kumix/ui/custom/toast";
+import { SoundProvider } from "@kumix/ui/lib/sound";
+import { TooltipProvider } from "@kumix/ui/motion/tooltip";
 import { AdvancedOptions } from "@/components/compositor/advanced-options";
 import { BatchQueue } from "@/components/compositor/batch-queue";
 import { ModeSelector } from "@/components/compositor/mode-selector";
@@ -10,14 +13,18 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { ComboNavigator } from "@/components/preview/combo-navigator";
 import { RealtimePreview } from "@/components/preview/realtime-preview";
+import { SettingsDialog } from "@/components/settings/settings-dialog";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, readAppConfig } from "@/lib/commands";
 import { stem } from "@/lib/utils";
-import { useStore } from "@/stores/app-store";
+import { hydrate, useStore } from "@/stores/app-store";
 import type { Combo } from "@/types";
 
 export default function App() {
   useTheme();
+  useKeyboardShortcuts();
+  const t = useTranslations("App");
 
   const lists = useStore((s) => s.lists);
   const comboIdx = useStore((s) => s.comboIdx);
@@ -74,11 +81,10 @@ export default function App() {
           const parsed = JSON.parse(disk);
           const state = parsed?.state;
           if (state && typeof state === "object") {
-            useStore.setState((current) => ({
-              opts: { ...current.opts, ...(state.opts ?? {}) },
-              outDir: state.outDir || current.outDir,
-              settings: { ...current.settings, ...(state.settings ?? {}) },
-            }));
+            const { opts, outDir, settings } = state;
+            useStore.setState((current) =>
+              hydrate({ opts, ...(outDir ? { outDir } : {}), settings }, current),
+            );
           }
         }
       } catch {}
@@ -101,50 +107,66 @@ export default function App() {
     };
   }, []);
 
-  // Silent update check once per launch; installs in the background when auto-update is on.
+  // Silent update check once per launch; auto-downloads in background, waits
+  // for manual click on "Restart to update" in header before installing.
   useEffect(() => {
-    const { checkForUpdates, installUpdate, settings } = useStore.getState();
-    checkForUpdates()
-      .then((version) => {
-        if (version && settings.autoUpdate) return installUpdate(true);
-      })
+    void useStore
+      .getState()
+      .checkForUpdates()
+      .then((available) => (available ? useStore.getState().downloadUpdate() : undefined))
       .catch(() => {});
   }, []);
 
   return (
-    <div className="bg-background text-foreground flex min-h-screen flex-col">
-      <Header />
+    <SoundProvider>
+      <TooltipProvider delay={300}>
+        <div className="bg-background text-foreground flex h-full w-full flex-col">
+          <Header />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-6">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[7fr_3fr]">
-          {/* ===== LEFT: EDITOR ===== */}
-          <section className="flex min-w-0 flex-col gap-3">
-            <ModeSelector />
-            <VideoPanels />
-            <AdvancedOptions />
-            <BatchQueue combos={combos} />
-          </section>
+          <main className="flex-1 overflow-y-auto overscroll-none">
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-6">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[7fr_3fr]">
+                {/* ===== LEFT: EDITOR ===== */}
+                <section className="flex min-w-0 flex-col gap-3">
+                  <ModeSelector />
+                  <VideoPanels />
+                  <AdvancedOptions />
+                  <BatchQueue combos={combos} />
+                </section>
 
-          {/* ===== RIGHT: PREVIEW ===== */}
-          <section className="sticky top-4 flex min-w-0 flex-col gap-3">
-            <ComboNavigator combos={combos} currentCombo={combo} />
+                {/* ===== RIGHT: PREVIEW ===== */}
+                <section className="sticky top-4 flex min-w-0 flex-col gap-3">
+                  <ComboNavigator combos={combos} currentCombo={combo} />
 
-            {combo ? (
-              <RealtimePreview
-                paths={{ main: combo.m.path, cta: combo.c?.path, reaction: combo.r?.path }}
-                info={{ main: combo.m.info, cta: combo.c?.info, reaction: combo.r?.info }}
-                opts={opts}
-              />
-            ) : (
-              <div className="border-border text-muted-foreground flex aspect-9/16 items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm">
-                Add at least 1 main video to preview
+                  {combo ? (
+                    <RealtimePreview
+                      paths={{
+                        main: combo.m.path,
+                        cta: combo.c?.path,
+                        reaction: combo.r?.path,
+                      }}
+                      info={{
+                        main: combo.m.info,
+                        cta: combo.c?.info,
+                        reaction: combo.r?.info,
+                      }}
+                      opts={opts}
+                    />
+                  ) : (
+                    <div className="border-border text-muted-foreground flex aspect-9/16 items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm">
+                      {t("emptyPreview")}
+                    </div>
+                  )}
+                </section>
               </div>
-            )}
-          </section>
+            </div>
+          </main>
+
+          <Footer />
         </div>
-      </main>
-      <Footer />
-      <ToastContainer position="bottom-right" />
-    </div>
+        <SettingsDialog />
+        <ToastContainer position="bottom-right" />
+      </TooltipProvider>
+    </SoundProvider>
   );
 }

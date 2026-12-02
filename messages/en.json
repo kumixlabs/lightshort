@@ -1,0 +1,120 @@
+{
+  "App": {
+    "name": "LightShort",
+    "tagline": "A lightweight tool for creating engaging short-form videos.",
+    "mode": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "emptyPreview": "Add at least 1 main video to preview"
+  },
+  "ErrorBoundary": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred in the interface. Reloading the app usually resolves this.",
+    "reload": "Reload app"
+  },
+  "Header": {
+    "settings": "Settings",
+    "settingsTooltip": "Settings (Ctrl+,)",
+    "restartToUpdate": "Restart to update",
+    "restartToUpdateTooltip": "Install v{version} and restart"
+  },
+  "Settings": {
+    "title": "Settings",
+    "description": "Appearance, language, and application updates.",
+    "general": "General",
+    "language": "Language",
+    "languageHint": "Choose interface language",
+    "appearance": "Appearance",
+    "appearanceHint": "Choose interface color scheme",
+    "updates": "Application & Updates",
+    "appVersion": "LightShort v{version}",
+    "checkingUpdates": "Checking for new releases...",
+    "downloadingUpdate": "Downloading update — {received}",
+    "downloadingUpdateWithTotal": "Downloading update — {received} / {total}",
+    "restartToInstall": "v{version} downloaded — click Restart in the header to install",
+    "updateAvailable": "Update available: v{version}",
+    "updateFailed": "Update failed: {error}",
+    "upToDateStatus": "You're on the latest version",
+    "checkGitHubHint": "Check GitHub Releases for updates",
+    "restartToUpdate": "Restart to update",
+    "downloadTo": "Download v{version}",
+    "checking": "Checking...",
+    "updating": "Updating...",
+    "upToDate": "Up to date",
+    "checkUpdates": "Check updates",
+    "checkUpdateFailed": "Failed to check for updates",
+    "reset": "Reset to defaults",
+    "close": "Close",
+    "resetDialogTitle": "Reset Settings",
+    "resetDialogDescription": "Restore appearance, language, and window geometry to their default values?",
+    "resetDialogConfirm": "Reset",
+    "resetDialogCancel": "Cancel",
+    "resetSuccess": "Settings reset to defaults"
+  },
+  "ModeSelector": {
+    "reaction": "Reaction (Green Screen PiP)",
+    "satisfying": "Satisfying (Split Screen)"
+  },
+  "VideoPanels": {
+    "main": "Main Video",
+    "mainHint": "1 row = 1 short (mixed)",
+    "cta": "CTA Video",
+    "ctaHint": "Inserted in the middle",
+    "reaction": "Reaction Video",
+    "reactionHint": "Green screen PiP, looped, muted",
+    "satisfying": "Satisfying Video",
+    "satisfyingHint": "Split screen (right half), looped, muted",
+    "optional": "Optional",
+    "add": "Add",
+    "remove": "Remove"
+  },
+  "AdvancedOptions": {
+    "title": "Advanced options",
+    "reset": "Reset to default",
+    "reactionSize": "Reaction size {percent}%",
+    "margin": "Margin {px}px",
+    "chromaKeyColor": "Chroma key color",
+    "presetDigital": "Digital",
+    "presetStudio": "Studio",
+    "presetBlue": "Blue",
+    "backgroundBlur": "Background blur {px}px"
+  },
+  "BatchQueue": {
+    "output": "Output",
+    "selectFolder": "Select output folder…",
+    "resetFolder": "Reset to default Videos folder",
+    "folder": "Folder",
+    "error": "Error",
+    "rendering": "Rendering… {done} of {total}",
+    "renderAll": "Render All ({count} shorts)",
+    "renderingTitle": "Rendering Shorts",
+    "processing": "Processing: {name}",
+    "starting": "Starting FFmpeg…",
+    "videoOf": "Video {done} of {total}",
+    "cancelling": "Cancelling…",
+    "cancel": "Cancel",
+    "failedTitle": "Render Completed with Errors",
+    "failedDescription": "{count} video(s) failed during composition.",
+    "successTitle": "Render Complete",
+    "successDefault": "Successfully rendered {count} shorts.",
+    "successMessage": "Successfully rendered {count} short(s) to {dir}",
+    "openFolder": "Open folder",
+    "close": "Close",
+    "done": "Done"
+  },
+  "Preview": {
+    "pause": "Pause",
+    "play": "Play",
+    "previous": "Previous",
+    "next": "Next",
+    "replay": "Replay from start"
+  },
+  "Footer": {
+    "checking": "Checking FFmpeg...",
+    "missing": "FFmpeg not detected.",
+    "missingHint": "Please install FFmpeg and add to PATH.",
+    "installGuide": "Install guide"
+  }
+}

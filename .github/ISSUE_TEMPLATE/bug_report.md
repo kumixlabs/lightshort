@@ -21,8 +21,8 @@ A clear and concise description of what you expected to happen.
 
 **Environment:**
 
-- LightShort version: [e.g., 0.1.0]
+- LightShort version: [e.g., 0.2.0]
 - OS: [e.g., Windows 11, macOS 15, Ubuntu 24.04]
 
 **Additional context**
-Add any other context about the problem here, such as error messages or screenshots.
+Add any other context about the problem here, such as error messages, stack traces, or screenshots.

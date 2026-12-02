@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@kumix/ui/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@kumix/ui/ui/collapsible";
@@ -8,12 +9,13 @@ import { Slider } from "@kumix/ui/ui/slider";
 import { useStore } from "@/stores/app-store";
 
 const PRESET_COLORS = [
-  { label: "Digital", hex: "#00FF00" },
-  { label: "Studio", hex: "#00B140" },
-  { label: "Blue", hex: "#0047AB" },
+  { label: "presetDigital", hex: "#00FF00" },
+  { label: "presetStudio", hex: "#00B140" },
+  { label: "presetBlue", hex: "#0047AB" },
 ];
 
 export function AdvancedOptions() {
+  const t = useTranslations("AdvancedOptions");
   const opts = useStore((s) => s.opts);
   const updateOpts = useStore((s) => s.updateOpts);
   const resetOpts = useStore((s) => s.resetOpts);
@@ -43,9 +45,15 @@ export function AdvancedOptions() {
     <Collapsible defaultOpen={false} className="border-border bg-card rounded-lg border">
       <div className="flex items-center justify-between px-4 py-2.5">
         <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex flex-1 cursor-pointer items-center text-sm">
-          Advanced options
+          {t("title")}
         </CollapsibleTrigger>
-        <Button variant="ghost" size="icon-sm" title="Reset to default" onClick={resetOpts}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title={t("reset")}
+          aria-label={t("reset")}
+          onClick={resetOpts}
+        >
           <RotateCcw className="size-3.5" />
         </Button>
       </div>
@@ -55,7 +63,7 @@ export function AdvancedOptions() {
         {opts.mode === "reaction" && (
           <>
             <label className="text-muted-foreground grid gap-2 text-sm">
-              <span>Reaction size {Math.round(opts.pipScale * 100)}%</span>
+              <span>{t("reactionSize", { percent: Math.round(opts.pipScale * 100) })}</span>
               <Slider
                 min={10}
                 max={50}
@@ -65,7 +73,7 @@ export function AdvancedOptions() {
             </label>
 
             <label className="text-muted-foreground grid gap-2 text-sm">
-              <span>Margin {opts.margin}px</span>
+              <span>{t("margin", { px: opts.margin })}</span>
               <Slider
                 min={0}
                 max={80}
@@ -76,7 +84,7 @@ export function AdvancedOptions() {
             </label>
 
             <div className="text-muted-foreground grid gap-2 text-sm">
-              <span>Chroma key color</span>
+              <span>{t("chromaKeyColor")}</span>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="border-border relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border">
                   <input
@@ -111,7 +119,7 @@ export function AdvancedOptions() {
                         updateOpts({ color: `0x${p.hex.slice(1)}` });
                       }}
                     >
-                      {p.label}
+                      {t(p.label)}
                     </Button>
                   ))}
                 </div>
@@ -123,7 +131,7 @@ export function AdvancedOptions() {
         {/* Satisfying Mode Options */}
         {opts.mode === "satisfying" && (
           <label className="text-muted-foreground grid gap-2 text-sm">
-            <span>Background blur {opts.blur}px</span>
+            <span>{t("backgroundBlur", { px: opts.blur })}</span>
             <Slider
               min={5}
               max={60}

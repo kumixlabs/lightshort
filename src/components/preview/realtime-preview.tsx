@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@kumix/ui/ui/button";
 import { BG_DIM } from "@/lib/compositor";
@@ -33,6 +34,7 @@ function syncTime(el: HTMLVideoElement | null, targetT: number) {
  * - CTA is optional: if present, inserted at mid-duration.
  */
 export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
+  const t = useTranslations("Preview");
   const fgMain = useRef<HTMLVideoElement>(null);
   const bgMain = useRef<HTMLVideoElement>(null);
   const fgCta = useRef<HTMLVideoElement>(null);
@@ -43,7 +45,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   const [playing, setPlaying] = useState(false);
-  const [t, setT] = useState(0);
+  const [time, setTime] = useState(0);
 
   const queue = useStore((s) => s.queue);
 
@@ -64,7 +66,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
   const t1 = info.main.dur / 2;
   const ctaDur = hasCta && info.cta ? info.cta.dur : 0;
   const total = info.main.dur + ctaDur;
-  const seg = !hasCta ? 1 : t < t1 ? 1 : t < t1 + ctaDur ? 2 : 3;
+  const seg = !hasCta ? 1 : time < t1 ? 1 : time < t1 + ctaDur ? 2 : 3;
 
   const { main: pathMain, cta: pathCta, reaction: pathReaction } = paths;
 
@@ -72,7 +74,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on path changes
   useEffect(() => {
     setPlaying(false);
-    setT(0);
+    setTime(0);
     for (const r of [fgMain, fgCta, bgMain, bgCta, reactV, fgSat, bgSat]) {
       r.current?.pause();
       if (r.current) r.current.currentTime = 0;
@@ -163,10 +165,10 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
           c.currentTime = 0;
           if (bgCta.current) bgCta.current.currentTime = 0;
           void c.play();
-          setT(t1);
+          setTime(t1);
         } else if (!hasCta && (cur >= total - 0.05 || m.ended)) {
           setPlaying(false);
-          setT(0);
+          setTime(0);
           m.pause();
           m.currentTime = 0;
           if (bgMain.current) bgMain.current.currentTime = 0;
@@ -175,7 +177,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
           bgSat.current?.pause();
           return;
         } else {
-          setT(cur);
+          setTime(cur);
           if (bgMain.current && Math.abs(bgMain.current.currentTime - cur) > 0.08) {
             bgMain.current.currentTime = cur;
           }
@@ -204,9 +206,9 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
             bgSat.current.currentTime = t1;
             void bgSat.current.play();
           }
-          setT(t1 + ctaDur);
+          setTime(t1 + ctaDur);
         } else {
-          setT(t1 + curCta);
+          setTime(t1 + curCta);
           if (bgCta.current && Math.abs(bgCta.current.currentTime - curCta) > 0.08) {
             bgCta.current.currentTime = curCta;
           }
@@ -218,7 +220,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
         const nt = t1 + ctaDur + Math.max(0, mCur - t1);
         if (nt >= total - 0.05 || m.ended || mCur >= info.main.dur - 0.05) {
           setPlaying(false);
-          setT(0);
+          setTime(0);
           m.pause();
           m.currentTime = 0;
           if (bgMain.current) bgMain.current.currentTime = 0;
@@ -232,7 +234,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
           bgSat.current?.pause();
           return;
         } else {
-          setT(nt);
+          setTime(nt);
           if (bgMain.current && Math.abs(bgMain.current.currentTime - mCur) > 0.08) {
             bgMain.current.currentTime = mCur;
           }
@@ -267,7 +269,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
       syncTime(r, nt);
       syncTime(sFg, nt);
       syncTime(sBg, nt);
-      setT(nt);
+      setTime(nt);
       return;
     }
 
@@ -295,7 +297,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
       if (c) c.currentTime = ctaDur;
       if (bgCta.current) bgCta.current.currentTime = ctaDur;
     }
-    setT(nt);
+    setTime(nt);
   }
 
   function togglePlay() {
@@ -317,8 +319,8 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
     }
 
     // If ended or near end, restart from beginning
-    const curT = t >= total - 0.05 ? 0 : t;
-    setT(curT);
+    const curT = time >= total - 0.05 ? 0 : time;
+    setTime(curT);
 
     if (!hasCta) {
       m.currentTime = curT;
@@ -519,7 +521,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
         min={0}
         max={total * 10}
         step={1}
-        value={Math.round(t * 10)}
+        value={Math.round(time * 10)}
         onChange={(e) => seekTo(+e.currentTarget.value / 10)}
       />
 
@@ -530,8 +532,8 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
             variant="default"
             size="icon-sm"
             onClick={togglePlay}
-            title={playing ? "Pause" : "Play"}
-            aria-label={playing ? "Pause" : "Play"}
+            title={playing ? t("pause") : t("play")}
+            aria-label={playing ? t("pause") : t("play")}
           >
             {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
           </Button>
@@ -539,14 +541,14 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
             variant="ghost"
             size="icon-sm"
             onClick={() => seekTo(0)}
-            title="Replay from start"
-            aria-label="Replay from start"
+            title={t("replay")}
+            aria-label={t("replay")}
           >
             <RotateCcw className="size-3.5" />
           </Button>
         </div>
         <span className="text-muted-foreground font-mono text-xs tabular-nums">
-          {t.toFixed(1)}s / {total.toFixed(1)}s
+          {time.toFixed(1)}s / {total.toFixed(1)}s
         </span>
       </div>
     </div>

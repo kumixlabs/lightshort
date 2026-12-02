@@ -1,5 +1,5 @@
 name: "Checks"
-description: "Setup Bun, install, lint, typecheck, build, cargo check"
+description: "Setup Bun, install, lint, typecheck, test, build, cargo check, cargo test"
 
 runs:
   using: "composite"

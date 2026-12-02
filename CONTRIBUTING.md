@@ -29,16 +29,26 @@ bun install
 ### Development
 
 ```bash
-bun tauri dev
+bun tauri dev        # full desktop app (hot reload)
+bun run dev          # frontend only (vite)
 ```
 
-### Testing & Linting
+### Checks
+
+Run all of these before committing:
 
 ```bash
-bun run lint
-bun run types:check
-bun test
+bun run lint         # biome check
+bun run types:check  # tsc -b
+bun test             # bun test
+bun run build        # tsc -b && vite build
+cargo check          # in src-tauri/
+cargo test           # in src-tauri/
 ```
+
+## Project Rules
+
+Read [AGENTS.md](./AGENTS.md) for the full architecture notes and engineering conventions.
 
 ## Pull Request Guidelines
 
@@ -46,3 +56,29 @@ bun test
 2. Keep PRs focused on a single change.
 3. Verify that lint, types, and tests pass.
 4. Provide a clear description of changes in your PR.
+
+## Commit Messages
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+feat: add new compositor mode
+fix: silent clips rendering without audio track
+docs: update README keyboard shortcuts
+```
+
+## Releases (Maintainers Only)
+
+Releases are automated via GitHub Actions (`.github/workflows/release.yml`):
+
+1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Update `CHANGELOG.md`.
+2. Commit, tag `vX.Y.Z`, and push. CI builds Windows (NSIS), macOS (DMG Apple Silicon + Intel), and Linux (AppImage + deb), signs updater artifacts, and publishes the GitHub Release.
+3. Users on older versions receive updates via the built-in updater (automatic background download with manual restart confirmation).
+
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](./SECURITY.md). Do not open public issues for security problems.
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the MIT License.

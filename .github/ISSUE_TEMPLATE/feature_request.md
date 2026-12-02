@@ -19,7 +19,7 @@ A clear and concise description of any alternative solutions or features you've 
 **Additional context**
 Add any other context, code examples, or screenshots about the feature request here.
 
-**Scope check** (LightShort is a lightweight tool for creating engaging short-form videos):
+**Scope check** (LightShort is a lightweight offline tool for 9:16 short-form videos):
 
-- [ ] Fits "simple offline TOTP authenticator" spirit
-- [ ] Does not add cloud sync, password manager, or browser extension
+- [ ] Fits the "simple, offline, 9:16-only" spirit
+- [ ] Does not add cloud sync, accounts, or a full timeline editor

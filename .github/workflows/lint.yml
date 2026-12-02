@@ -8,6 +8,13 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -15,5 +22,5 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Run checks (lint, types, build, cargo check)
+      - name: Run checks (lint, types, test, build, cargo check, cargo test)
         uses: ./.github/actions/checks

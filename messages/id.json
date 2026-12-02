@@ -1,0 +1,120 @@
+{
+  "App": {
+    "name": "LightShort",
+    "tagline": "Alat ringan untuk membuat video pendek yang menarik.",
+    "mode": {
+      "light": "Terang",
+      "dark": "Gelap",
+      "system": "Sistem"
+    },
+    "emptyPreview": "Tambahkan minimal 1 video utama untuk pratinjau"
+  },
+  "ErrorBoundary": {
+    "title": "Terjadi kesalahan",
+    "description": "Terjadi galat tak terduga pada antarmuka. Memuat ulang aplikasi biasanya mengatasi masalah ini.",
+    "reload": "Muat ulang"
+  },
+  "Header": {
+    "settings": "Pengaturan",
+    "settingsTooltip": "Pengaturan (Ctrl+,)",
+    "restartToUpdate": "Mulai ulang untuk memperbarui",
+    "restartToUpdateTooltip": "Pasang v{version} lalu mulai ulang"
+  },
+  "Settings": {
+    "title": "Pengaturan",
+    "description": "Tampilan, bahasa, dan pembaruan aplikasi.",
+    "general": "Umum",
+    "language": "Bahasa",
+    "languageHint": "Pilih bahasa antarmuka",
+    "appearance": "Tampilan",
+    "appearanceHint": "Pilih skema warna antarmuka",
+    "updates": "Aplikasi & Pembaruan",
+    "appVersion": "LightShort v{version}",
+    "checkingUpdates": "Memeriksa rilis terbaru...",
+    "downloadingUpdate": "Mengunduh pembaruan — {received}",
+    "downloadingUpdateWithTotal": "Mengunduh pembaruan — {received} / {total}",
+    "restartToInstall": "v{version} selesai diunduh — klik Mulai ulang di header untuk memasang",
+    "updateAvailable": "Pembaruan tersedia: v{version}",
+    "updateFailed": "Pembaruan gagal: {error}",
+    "upToDateStatus": "Anda sudah menggunakan versi terbaru",
+    "checkGitHubHint": "Periksa pembaruan di GitHub Releases",
+    "restartToUpdate": "Mulai ulang untuk memperbarui",
+    "downloadTo": "Unduh v{version}",
+    "checking": "Memeriksa...",
+    "updating": "Memperbarui...",
+    "upToDate": "Sudah terbaru",
+    "checkUpdates": "Periksa pembaruan",
+    "checkUpdateFailed": "Gagal memeriksa pembaruan",
+    "reset": "Reset ke default",
+    "close": "Tutup",
+    "resetDialogTitle": "Reset Pengaturan",
+    "resetDialogDescription": "Kembalikan tampilan, bahasa, dan ukuran jendela ke nilai awal?",
+    "resetDialogConfirm": "Reset",
+    "resetDialogCancel": "Batal",
+    "resetSuccess": "Pengaturan dikembalikan ke default"
+  },
+  "ModeSelector": {
+    "reaction": "Reaksi (PiP Green Screen)",
+    "satisfying": "Satisfying (Layar Terbagi)"
+  },
+  "VideoPanels": {
+    "main": "Video Utama",
+    "mainHint": "1 baris = 1 short (campuran)",
+    "cta": "Video CTA",
+    "ctaHint": "Disisipkan di tengah",
+    "reaction": "Video Reaksi",
+    "reactionHint": "PiP green screen, diulang, tanpa suara",
+    "satisfying": "Video Satisfying",
+    "satisfyingHint": "Split screen (sisi kanan), diulang, tanpa suara",
+    "optional": "Opsional",
+    "add": "Tambah",
+    "remove": "Hapus"
+  },
+  "AdvancedOptions": {
+    "title": "Opsi lanjutan",
+    "reset": "Reset ke default",
+    "reactionSize": "Ukuran reaksi {percent}%",
+    "margin": "Margin {px}px",
+    "chromaKeyColor": "Warna chroma key",
+    "presetDigital": "Digital",
+    "presetStudio": "Studio",
+    "presetBlue": "Biru",
+    "backgroundBlur": "Blur latar {px}px"
+  },
+  "BatchQueue": {
+    "output": "Output",
+    "selectFolder": "Pilih folder output…",
+    "resetFolder": "Reset ke folder Videos bawaan",
+    "folder": "Folder",
+    "error": "Galat",
+    "rendering": "Merender… {done} dari {total}",
+    "renderAll": "Render Semua ({count} short)",
+    "renderingTitle": "Merender Shorts",
+    "processing": "Memproses: {name}",
+    "starting": "Menjalankan FFmpeg…",
+    "videoOf": "Video {done} dari {total}",
+    "cancelling": "Membatalkan…",
+    "cancel": "Batal",
+    "failedTitle": "Render Selesai dengan Galat",
+    "failedDescription": "{count} video gagal dikomposisi.",
+    "successTitle": "Render Selesai",
+    "successDefault": "Berhasil merender {count} short.",
+    "successMessage": "Berhasil merender {count} short ke {dir}",
+    "openFolder": "Buka folder",
+    "close": "Tutup",
+    "done": "Selesai"
+  },
+  "Preview": {
+    "pause": "Jeda",
+    "play": "Putar",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "replay": "Putar ulang dari awal"
+  },
+  "Footer": {
+    "checking": "Memeriksa FFmpeg...",
+    "missing": "FFmpeg tidak terdeteksi.",
+    "missingHint": "Pasang FFmpeg lalu tambahkan ke PATH.",
+    "installGuide": "Panduan instalasi"
+  }
+}

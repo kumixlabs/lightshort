@@ -9,11 +9,23 @@
 
 :root {
   --primary: oklch(0.546 0.245 262.881);
-  --sidebar-width-mobile: 18rem;
 }
 
 .dark {
   --primary: oklch(0.623 0.214 259.815);
+}
+
+/* Root fills the window; scroll lives in the inner containers only, so
+   touchpad scrolling never rubber-bands the app shell. */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 ::-webkit-scrollbar {

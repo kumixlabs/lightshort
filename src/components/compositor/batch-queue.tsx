@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FolderOpen, Loader2, RotateCcw } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@kumix/ui/reui/alert";
 import { Button } from "@kumix/ui/ui/button";
@@ -22,6 +23,7 @@ interface BatchQueueProps {
 }
 
 export function BatchQueue({ combos }: BatchQueueProps) {
+  const t = useTranslations("BatchQueue");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const cancelRequested = useRef(false);
@@ -99,9 +101,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
     if (fails.length > 0) {
       setFailures(fails);
     } else {
-      setDoneMsg(
-        `Successfully rendered ${combos.length} short${combos.length > 1 ? "s" : ""} to ${outDir}`,
-      );
+      setDoneMsg(t("successMessage", { count: combos.length, dir: outDir }));
     }
   };
 
@@ -117,16 +117,16 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       {/* Output folder */}
       <div className="border-border bg-card flex items-center justify-between gap-2 rounded-lg border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-sm font-semibold">Output</span>
+          <span className="text-sm font-semibold">{t("output")}</span>
           <span className="text-muted-foreground truncate text-sm">
-            {outDir || "Select output folder…"}
+            {outDir || t("selectFolder")}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
             variant="ghost"
             size="icon-sm"
-            title="Reset to default Videos folder"
+            title={t("resetFolder")}
             disabled={!!queue}
             onClick={resetOutDir}
           >
@@ -134,7 +134,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
           </Button>
           <Button variant="outline" size="sm" disabled={!!queue} onClick={handlePickFolder}>
             <FolderOpen className="mr-1.5 size-3.5" />
-            Folder
+            {t("folder")}
           </Button>
         </div>
       </div>
@@ -142,7 +142,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       {/* Errors & Alerts */}
       {error && (
         <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
+          <AlertTitle>{t("error")}</AlertTitle>
           <AlertDescription className="max-h-40 overflow-auto whitespace-pre-wrap">
             {error}
           </AlertDescription>
@@ -152,8 +152,8 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       {/* Render button */}
       <Button size="lg" disabled={!ready || !!queue} onClick={handleRenderAll} className="w-full">
         {queue
-          ? `Rendering… ${queue.done + 1}/${queue.total}`
-          : `Render All (${combos.length} shorts)`}
+          ? t("rendering", { done: queue.done + 1, total: queue.total })
+          : t("renderAll", { count: combos.length })}
       </Button>
 
       {/* Render Progress & Success Dialog */}
@@ -179,20 +179,20 @@ export function BatchQueue({ combos }: BatchQueueProps) {
               <DialogHeader className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Loader2 className="text-primary size-4 shrink-0 animate-spin" />
-                  <DialogTitle>Rendering Shorts</DialogTitle>
+                  <DialogTitle>{t("renderingTitle")}</DialogTitle>
                 </div>
                 <DialogDescription
                   className="block w-full min-w-0 truncate text-xs"
                   title={currentCombo?.name}
                 >
-                  {currentCombo ? `Processing: ${currentCombo.name}` : "Starting FFmpeg…"}
+                  {currentCombo ? t("processing", { name: currentCombo.name }) : t("starting")}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground font-medium">
-                    Video {queue.done + 1} of {queue.total}
+                    {t("videoOf", { done: queue.done + 1, total: queue.total })}
                   </span>
                   <span className="text-foreground font-mono tabular-nums">{overallPct}%</span>
                 </div>
@@ -204,10 +204,10 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                   {cancelling ? (
                     <>
                       <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                      Cancelling…
+                      {t("cancelling")}
                     </>
                   ) : (
-                    "Cancel"
+                    t("cancel")
                   )}
                 </Button>
               </DialogFooter>
@@ -218,10 +218,10 @@ export function BatchQueue({ combos }: BatchQueueProps) {
               <DialogHeader className="min-w-0">
                 <div className="text-destructive flex items-center gap-2">
                   <AlertCircle className="size-5 shrink-0" />
-                  <DialogTitle>Render Completed with Errors</DialogTitle>
+                  <DialogTitle>{t("failedTitle")}</DialogTitle>
                 </div>
                 <DialogDescription className="min-w-0">
-                  {failures.length} video(s) failed during composition.
+                  {t("failedDescription", { count: failures.length })}
                 </DialogDescription>
               </DialogHeader>
 
@@ -239,11 +239,11 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                 {outDir && (
                   <Button variant="outline" size="sm" onClick={() => openFolder(outDir)}>
                     <FolderOpen className="mr-1.5 size-3.5" />
-                    Open folder
+                    {t("openFolder")}
                   </Button>
                 )}
                 <Button size="sm" onClick={() => setDialogOpen(false)}>
-                  Close
+                  {t("close")}
                 </Button>
               </DialogFooter>
             </div>
@@ -253,13 +253,13 @@ export function BatchQueue({ combos }: BatchQueueProps) {
               <DialogHeader className="min-w-0">
                 <div className="flex items-center gap-2 text-emerald-500">
                   <CheckCircle2 className="size-5 shrink-0" />
-                  <DialogTitle>Render Complete</DialogTitle>
+                  <DialogTitle>{t("successTitle")}</DialogTitle>
                 </div>
                 <DialogDescription
                   className="text-muted-foreground min-w-0 text-xs wrap-break-word"
                   title={doneMsg}
                 >
-                  {doneMsg || `Successfully rendered ${combos.length} shorts.`}
+                  {doneMsg || t("successDefault", { count: combos.length })}
                 </DialogDescription>
               </DialogHeader>
 
@@ -267,11 +267,11 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                 {outDir && (
                   <Button variant="outline" size="sm" onClick={() => openFolder(outDir)}>
                     <FolderOpen className="mr-1.5 size-3.5" />
-                    Open folder
+                    {t("openFolder")}
                   </Button>
                 )}
                 <Button size="sm" onClick={() => setDialogOpen(false)}>
-                  Done
+                  {t("done")}
                 </Button>
               </DialogFooter>
             </div>

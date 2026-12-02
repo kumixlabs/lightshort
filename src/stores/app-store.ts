@@ -1,12 +1,36 @@
 import { relaunch } from "@tauri-apps/plugin-process";
-import { check } from "@tauri-apps/plugin-updater";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { toastError, toastInfo } from "@kumix/ui/custom/toast";
+import { isValidTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, writeAppConfig } from "@/lib/commands";
 import { DEFAULT_OPTS } from "@/lib/compositor";
-import type { AppSettings, ComposeOptions, PanelKey, QueueProgress, VideoItem } from "@/types";
+import { isTauri } from "@/lib/tauri";
+import type {
+  AppSettings,
+  ComposeOptions,
+  Locale,
+  PanelKey,
+  QueueProgress,
+  VideoItem,
+} from "@/types";
+
+export const STORAGE_KEY = "lightshort-settings";
+
+export function isValidLocale(value: unknown): value is Locale {
+  return value === "en" || value === "id";
+}
+
+export function detectLocale(): Locale {
+  if (typeof navigator === "undefined" || !navigator.language) return "en";
+  return navigator.language.toLowerCase().startsWith("id") ? "id" : "en";
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  theme: "system",
+  locale: detectLocale(),
+};
 
 const persistentAppStorage = {
   getItem: (name: string): string | null => {
@@ -45,16 +69,17 @@ interface AppState {
   doneMsg: string;
   error: string;
 
-  // Updater
-  /** Newer release found by the update check. */
-  updateAvailable: string | null;
-  /** Download + install in flight. */
-  updating: boolean;
-  /** Downloaded by an automatic update; relaunch is held so loaded clips are not restarted away. */
-  updatePendingRestart: boolean;
-
   // Settings
   settings: AppSettings;
+  settingsOpen: boolean;
+
+  // Updater
+  /** Newer release found by `checkForUpdates`. */
+  updateAvailable: string | null;
+  updateProgress: { received: number; total: number | null } | null;
+  /** Download finished; the user restarts from the header or Settings. */
+  updatePendingRestart: boolean;
+  updateError: string | null;
 
   // Actions
   updateOpts: (patch: Partial<ComposeOptions>) => void;
@@ -70,17 +95,83 @@ interface AppState {
   setFailures: (failures: string[]) => void;
   setDoneMsg: (doneMsg: string) => void;
   setError: (error: string) => void;
-  /** Checks for a release; returns its version, or null when up to date. Throws on network failure. */
-  checkForUpdates: () => Promise<string | null>;
-  /** Installs the update and relaunches. `auto` only downloads when clips are loaded or a render runs. */
-  installUpdate: (auto?: boolean) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => void;
+  setSettingsOpen: (open: boolean) => void;
+  /** Checks GitHub Releases once per launch; true when a newer release exists. */
+  checkForUpdates: () => Promise<boolean>;
+  /** Downloads the release in the background; sets `updatePendingRestart` when ready. */
+  downloadUpdate: () => Promise<void>;
+  /** Installs the downloaded release and relaunches. Never interrupts a running render. */
+  installUpdate: () => Promise<void>;
 }
 
-/** Release found by the latest check; reused by installUpdate so it is not fetched twice. */
-let latest: Awaited<ReturnType<typeof check>> | null = null;
-/** Release downloaded by an automatic update, waiting for the user to restart. */
-let staged: Awaited<ReturnType<typeof check>> | null = null;
+// Updater handles stay outside the store: `Update` is a class instance with
+// methods, not serializable UI state.
+let stagedUpdate: Update | null = null;
+let stagedDownloaded = false;
+let updaterInFlight = false;
+
+function setStagedUpdate(next: Update | null, downloaded: boolean) {
+  if (stagedUpdate && stagedUpdate !== next) {
+    void stagedUpdate.close().catch(() => {});
+  }
+  stagedUpdate = next;
+  stagedDownloaded = downloaded;
+}
+
+function formatError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Promise<Update | null> {
+  let update = stagedUpdate;
+  if (!update) {
+    const found = await check();
+    if (!found?.available) {
+      setStagedUpdate(null, false);
+      set({ updateAvailable: null, updatePendingRestart: false });
+      return null;
+    }
+    update = found;
+    setStagedUpdate(found, false);
+  }
+  set({ updateAvailable: update.version });
+  if (!stagedDownloaded) {
+    set({ updateProgress: { received: 0, total: null } });
+    let received = 0;
+    let total: number | null = null;
+    // Download separately: on Windows `downloadAndInstall()` launches the
+    // NSIS installer and exits the process immediately.
+    await update.download((event) => {
+      if (event.event === "Started") total = event.data.contentLength ?? null;
+      if (event.event === "Progress") received += event.data.chunkLength;
+      set({ updateProgress: { received, total } });
+    });
+    stagedDownloaded = true;
+    set({ updatePendingRestart: true });
+  }
+  set({ updateProgress: null });
+  return update;
+}
+
+/**
+ * Validates persisted (localStorage) and on-disk config before it enters the
+ * store: keys added in newer versions keep their defaults, and an unknown
+ * theme or locale cannot crash the UI.
+ */
+export function hydrate(persisted: unknown, current: AppState): AppState {
+  const p = (persisted ?? {}) as Partial<AppState>;
+  const raw = (p.settings ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+  return {
+    ...current,
+    ...p,
+    opts: { ...current.opts, ...p.opts },
+    settings: {
+      theme: isValidTheme(raw.theme) ? raw.theme : current.settings.theme,
+      locale: isValidLocale(raw.locale) ? raw.locale : current.settings.locale,
+    },
+  };
+}
 
 export const useStore = create<AppState>()(
   persist(
@@ -93,13 +184,12 @@ export const useStore = create<AppState>()(
       failures: [],
       doneMsg: "",
       error: "",
+      settings: DEFAULT_SETTINGS,
+      settingsOpen: false,
       updateAvailable: null,
-      updating: false,
+      updateProgress: null,
       updatePendingRestart: false,
-      settings: {
-        theme: "system",
-        autoUpdate: true,
-      },
+      updateError: null,
 
       updateOpts: (patch) => set((s) => ({ opts: { ...s.opts, ...patch } })),
       resetOpts: () => set((s) => ({ opts: { ...DEFAULT_OPTS, mode: s.opts.mode } })),
@@ -130,78 +220,68 @@ export const useStore = create<AppState>()(
       setFailures: (failures) => set({ failures }),
       setDoneMsg: (doneMsg) => set({ doneMsg }),
       setError: (error) => set({ error }),
-      checkForUpdates: async () => {
-        const update = await check();
-        latest = update?.available ? update : null;
-        set({ updateAvailable: latest?.version ?? null });
-        return latest?.version ?? null;
-      },
-      installUpdate: async (auto = false) => {
-        const s = get();
-        if (s.updating) return;
-        if (s.queue) {
-          toastInfo({ message: "Render in progress — install the update after it finishes." });
-          return;
-        }
-        try {
-          if (staged) {
-            // Downloaded by an automatic update: install it, then restart.
-            // Windows exits inside install() and lets the installer restart the app.
-            const update = staged;
-            staged = null;
-            set({ updatePendingRestart: false });
-            await update.install();
-            await relaunch();
-            return;
-          }
-          const update = latest ?? (await check());
-          if (!update?.available) {
-            latest = null;
-            set({ updateAvailable: null });
-            return;
-          }
-          latest = update;
-          set({ updating: true, updateAvailable: update.version });
-          await update.download();
-          latest = null;
-          // An automatic update must not restart away loaded clips or a render that started
-          // during the download: stage it until the user clicks the header button.
-          if (auto && (get().queue || Object.values(get().lists).some((list) => list.length > 0))) {
-            staged = update;
-            set({ updatePendingRestart: true });
-            toastInfo({ message: `LightShort ${update.version} downloaded — restart to update.` });
-            return;
-          }
-          await update.install();
-          await relaunch();
-        } catch (err) {
-          toastError({
-            message: auto ? "Auto-update failed" : "Failed to install update",
-            description: err instanceof Error ? err.message : String(err),
-          });
-        } finally {
-          set({ updating: false });
-        }
-      },
       updateSettings: (patch) =>
         set((s) => ({
           settings: { ...s.settings, ...patch },
         })),
+      setSettingsOpen: (open) => set({ settingsOpen: open }),
+
+      checkForUpdates: async () => {
+        if (!isTauri()) return false;
+        // Already resolved this launch: skip the duplicate network check.
+        if (stagedUpdate && get().updateAvailable) return true;
+        const update = await check();
+        if (!update?.available) {
+          setStagedUpdate(null, false);
+          set({ updateAvailable: null, updatePendingRestart: false });
+          return false;
+        }
+        setStagedUpdate(update, false);
+        set({ updateAvailable: update.version, updateError: null });
+        return true;
+      },
+
+      downloadUpdate: async () => {
+        if (!isTauri() || updaterInFlight) return;
+        updaterInFlight = true;
+        try {
+          set({ updateError: null });
+          await ensureDownloaded(set);
+        } catch (e) {
+          if (!stagedDownloaded) setStagedUpdate(null, false);
+          set({ updateProgress: null, updateError: formatError(e) });
+        } finally {
+          updaterInFlight = false;
+        }
+      },
+
+      installUpdate: async () => {
+        // Installing exits the process on Windows, which would kill the FFmpeg render.
+        if (!isTauri() || updaterInFlight || get().queue) return;
+        updaterInFlight = true;
+        try {
+          set({ updateError: null });
+          const update = await ensureDownloaded(set);
+          if (!update) return;
+          await update.install();
+          await relaunch();
+        } catch (e) {
+          if (!stagedDownloaded) setStagedUpdate(null, false);
+          set({ updateProgress: null, updateError: formatError(e) });
+        } finally {
+          updaterInFlight = false;
+        }
+      },
     }),
     {
-      name: "lightshort-settings",
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => persistentAppStorage),
       partialize: (s) => ({
         settings: s.settings,
         opts: s.opts,
         outDir: s.outDir,
       }),
-      // Deep-merge settings so keys added in newer versions keep their defaults
-      // instead of becoming `undefined` for users with older persisted state.
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<AppState>;
-        return { ...current, ...p, settings: { ...current.settings, ...p.settings } };
-      },
+      merge: hydrate,
     },
   ),
 );

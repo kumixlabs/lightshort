@@ -1,4 +1,5 @@
 import { Plus, X } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { Badge } from "@kumix/ui/reui/badge";
 import { Button } from "@kumix/ui/ui/button";
@@ -8,6 +9,7 @@ import { useStore } from "@/stores/app-store";
 import type { PanelKey } from "@/types";
 
 export function VideoPanels() {
+  const t = useTranslations("VideoPanels");
   const lists = useStore((s) => s.lists);
   const queue = useStore((s) => s.queue);
   const opts = useStore((s) => s.opts);
@@ -15,16 +17,14 @@ export function VideoPanels() {
   const removeVideo = useStore((s) => s.removeVideo);
   const setError = useStore((s) => s.setError);
 
+  const satisfying = opts.mode === "satisfying";
   const panels: { key: PanelKey; label: string; hint: string; optional?: boolean }[] = [
-    { key: "main", label: "Main Video", hint: "1 row = 1 short (mixed)" },
-    { key: "cta", label: "CTA Video", hint: "Inserted in the middle", optional: true },
+    { key: "main", label: t("main"), hint: t("mainHint") },
+    { key: "cta", label: t("cta"), hint: t("ctaHint"), optional: true },
     {
       key: "reaction",
-      label: opts.mode === "satisfying" ? "Satisfying Video" : "Reaction Video",
-      hint:
-        opts.mode === "satisfying"
-          ? "Split screen (right half), looped, muted"
-          : "Green screen PiP, looped, muted",
+      label: satisfying ? t("satisfying") : t("reaction"),
+      hint: satisfying ? t("satisfyingHint") : t("reactionHint"),
       optional: true,
     },
   ];
@@ -54,14 +54,14 @@ export function VideoPanels() {
                 </Badge>
                 {optional && (
                   <Badge variant="outline" size="xs" className="text-muted-foreground">
-                    Optional
+                    {t("optional")}
                   </Badge>
                 )}
                 <span className="text-muted-foreground/70 text-xs">{hint}</span>
               </div>
               <Button variant="outline" size="sm" disabled={!!queue} onClick={() => handleAdd(key)}>
                 <Plus className="mr-1.5 size-3.5" />
-                Add
+                {t("add")}
               </Button>
             </div>
 
@@ -81,7 +81,7 @@ export function VideoPanels() {
                       size="icon-sm"
                       className="shrink-0"
                       disabled={!!queue}
-                      aria-label="Remove"
+                      aria-label={t("remove")}
                       onClick={() => removeVideo(key, i)}
                     >
                       <X className="size-3.5" />

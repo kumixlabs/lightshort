@@ -21,7 +21,9 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 - **Cancellable Rendering** — Abort active render queues at any moment. LightShort safely terminates FFmpeg process trees and cleans up partial output files.
 - **Dual Persistent Storage** — Settings and selected output folders are preserved across sessions in both `localStorage` and the operating system's configuration directory (`%APPDATA%/lightshort/config.json` on Windows).
 - **System PATH Detection** — Live FFmpeg and FFprobe detection displayed in the status footer with direct links for missing binaries.
-- **Automatic Updates** — Checks GitHub Releases on launch and installs new versions in the background (toggle in the header menu). Never restarts away loaded clips or a running render.
+- **Automatic Updates** — Checks GitHub Releases on launch and downloads new versions in the background. Installs only when you click **Restart to update**; never interrupts loaded clips or a running render.
+- **English & Indonesian UI** — Language and appearance (light / dark / system) live in Settings (`Ctrl+,`).
+- **Remembers Your Window** — Position and size are restored on launch; a second launch focuses the running app instead of opening a new one.
 
 ## Tech Stack
 
@@ -30,6 +32,7 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 - **Frontend**: React 19, TypeScript, Vite
 - **UI Components**: `@kumix/ui`, Base UI, Lucide Icons
 - **Styling**: Tailwind CSS v4 (OKLCH color space)
+- **i18n**: `use-intl` (`messages/en.json`, `messages/id.json`)
 - **Package Manager**: [Bun](https://bun.sh/)
 
 ## Prerequisites
@@ -37,6 +40,12 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 - [FFmpeg](https://ffmpeg.org) and `ffprobe` installed and accessible from your system `PATH`.
 - [Bun](https://bun.sh/) 1.4+
 - [Rust](https://www.rust-lang.org/tools/install) (latest stable)
+
+## Keyboard Shortcuts
+
+| Shortcut                    | Action        |
+| --------------------------- | ------------- |
+| `Ctrl+,` (`Cmd+,` on macOS) | Open Settings |
 
 ## Getting Started
 

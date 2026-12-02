@@ -18,8 +18,9 @@
 - [ ] Type-check passes (`bun run types:check`)
 - [ ] Frontend build succeeds (`bun run build`)
 - [ ] Rust check passes (`cargo check` in `src-tauri/`)
+- [ ] Unit tests pass (`bun test` and `cargo test` in `src-tauri/`)
 - [ ] Commit messages follow conventional commits
-- [ ] Documentation updated (README / PRD / AGENTS.md, if needed)
+- [ ] Documentation updated (README / AGENTS.md, if needed)
 - [ ] Version bumped in `package.json` + `src-tauri/tauri.conf.json` + `src-tauri/Cargo.toml` (if user-facing — keep all three in sync)
 
 ## Related issues

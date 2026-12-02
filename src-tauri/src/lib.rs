@@ -1,9 +1,11 @@
+mod window_state;
+
+use serde_json::json;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use serde_json::json;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 #[derive(Default)]
 struct ComposeState {
@@ -21,7 +23,6 @@ fn no_window(cmd: &mut Command) {
 }
 
 fn get_lightshort_config_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    use tauri::Manager;
     let base = app.path().config_dir().map_err(|e| e.to_string())?;
     Ok(base.join("lightshort").join("config.json"))
 }
@@ -48,7 +49,6 @@ fn write_app_config(app: tauri::AppHandle, content: String) -> Result<(), String
 
 #[tauri::command]
 fn get_default_video_dir(app: tauri::AppHandle) -> Result<String, String> {
-    use tauri::Manager;
     let path = app.path().video_dir().map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().to_string())
 }
@@ -101,8 +101,12 @@ fn check_ffmpeg() -> Result<String, String> {
                 .to_string()
         })
     };
-    let ffmpeg = find("ffmpeg").filter(|p| !p.is_empty()).ok_or("FFmpeg not found in system PATH")?;
-    find("ffprobe").filter(|p| !p.is_empty()).ok_or("FFprobe not found in system PATH")?;
+    let ffmpeg = find("ffmpeg")
+        .filter(|p| !p.is_empty())
+        .ok_or("FFmpeg not found in system PATH")?;
+    find("ffprobe")
+        .filter(|p| !p.is_empty())
+        .ok_or("FFprobe not found in system PATH")?;
     Ok(ffmpeg)
 }
 
@@ -110,12 +114,18 @@ fn check_ffmpeg() -> Result<String, String> {
 fn probe(path: String) -> Result<serde_json::Value, String> {
     let mut cmd = Command::new("ffprobe");
     cmd.args([
-        "-v", "error",
-        "-show_entries", "stream=codec_type,width,height,avg_frame_rate,duration:format=duration",
-        "-of", "json", &path,
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=codec_type,width,height,avg_frame_rate,duration:format=duration",
+        "-of",
+        "json",
+        &path,
     ]);
     no_window(&mut cmd);
-    let out = cmd.output().map_err(|e| format!("failed to execute ffprobe: {e}"))?;
+    let out = cmd
+        .output()
+        .map_err(|e| format!("failed to execute ffprobe: {e}"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
@@ -252,11 +262,39 @@ fn cancel_compose(state: tauri::State<'_, ComposeState>) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .manage(ComposeState::default())
+        // Single instance: a second launch focuses the running window
+        // instead of spawning a duplicate.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(ComposeState::default())
+        .manage(window_state::WindowStateManager::default())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore_window_state(&window);
+
+                let win_clone = window.clone();
+                window.on_window_event(move |event| match event {
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
+                        window_state::update_window_geometry(&win_clone, false);
+                    }
+                    tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
+                        window_state::update_window_geometry(&win_clone, true);
+                    }
+                    _ => {}
+                });
+            }
+
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             probe,
             compose,
@@ -265,8 +303,16 @@ pub fn run() {
             read_app_config,
             write_app_config,
             get_default_video_dir,
-            open_folder
+            open_folder,
+            window_state::reset_window_state,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building Tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    window_state::update_window_geometry(&window, true);
+                }
+            }
+        });
 }

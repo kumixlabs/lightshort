@@ -1,8 +1,10 @@
 import { Sparkles, Video } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { useStore } from "@/stores/app-store";
 
 export function ModeSelector() {
+  const t = useTranslations("ModeSelector");
   const mode = useStore((s) => s.opts.mode);
   const updateOpts = useStore((s) => s.updateOpts);
 
@@ -18,7 +20,7 @@ export function ModeSelector() {
         }`}
       >
         <Video className="size-3.5" />
-        Reaction (Green Screen PiP)
+        {t("reaction")}
       </button>
       <button
         type="button"
@@ -30,7 +32,7 @@ export function ModeSelector() {
         }`}
       >
         <Sparkles className="size-3.5" />
-        Satisfying (Split Screen)
+        {t("satisfying")}
       </button>
     </div>
   );
