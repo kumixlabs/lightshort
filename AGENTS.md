@@ -6,8 +6,10 @@
 - `bun run lint` — biome check
 - `bun run format` — biome format write
 - `bun run build` — frontend build (tsc + vite)
-- `cargo check --manifest-path src-tauri/Cargo.toml` — rust typecheck
-- `cargo test --manifest-path src-tauri/Cargo.toml` — rust tests (`src-tauri/tests/`)
+- `cargo fmt --check --manifest-path src-tauri/Cargo.toml` — rust format check (rustfmt default style)
+- `cargo check --locked --manifest-path src-tauri/Cargo.toml` — rust typecheck
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` — rust strict linter check
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml` — rust tests (`src-tauri/tests/`)
 - `bun tauri dev` — full dev launch
 - `bun tauri build` — production build
 

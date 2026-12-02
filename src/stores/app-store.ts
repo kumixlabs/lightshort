@@ -44,15 +44,19 @@ const persistentAppStorage = {
     try {
       localStorage.setItem(name, value);
     } catch {}
-    writeAppConfig(value).catch((err) => {
-      console.warn("[lightshort] failed to write app config to disk:", err);
-    });
+    if (isTauri()) {
+      writeAppConfig(value).catch((err) => {
+        console.warn("[lightshort] failed to write app config to disk:", err);
+      });
+    }
   },
   removeItem: (name: string): void => {
     try {
       localStorage.removeItem(name);
     } catch {}
-    writeAppConfig("{}").catch(() => {});
+    if (isTauri()) {
+      writeAppConfig("{}").catch(() => {});
+    }
   },
 };
 
@@ -156,19 +160,24 @@ async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Prom
 
 /**
  * Validates persisted (localStorage) and on-disk config before it enters the
- * store: keys added in newer versions keep their defaults, and an unknown
- * theme or locale cannot crash the UI.
+ * store: keys added in newer versions keep their defaults, and unknown
+ * theme, locale, or corrupt entries cannot crash the UI.
  */
 export function hydrate(persisted: unknown, current: AppState): AppState {
-  const p = (persisted ?? {}) as Partial<AppState>;
-  const raw = (p.settings ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+  const p =
+    typeof persisted === "object" && persisted !== null ? (persisted as Partial<AppState>) : {};
+  const rawOpts = typeof p.opts === "object" && p.opts !== null ? p.opts : {};
+  const rawSettings =
+    typeof p.settings === "object" && p.settings !== null
+      ? (p.settings as Partial<Record<keyof AppSettings, unknown>>)
+      : {};
   return {
     ...current,
-    ...p,
-    opts: { ...current.opts, ...p.opts },
+    outDir: typeof p.outDir === "string" ? p.outDir : current.outDir,
+    opts: { ...current.opts, ...rawOpts },
     settings: {
-      theme: isValidTheme(raw.theme) ? raw.theme : current.settings.theme,
-      locale: isValidLocale(raw.locale) ? raw.locale : current.settings.locale,
+      theme: isValidTheme(rawSettings.theme) ? rawSettings.theme : current.settings.theme,
+      locale: isValidLocale(rawSettings.locale) ? rawSettings.locale : current.settings.locale,
     },
   };
 }

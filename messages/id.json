@@ -7,7 +7,8 @@
       "dark": "Gelap",
       "system": "Sistem"
     },
-    "emptyPreview": "Tambahkan minimal 1 video utama untuk pratinjau"
+    "emptyPreview": "Tambahkan minimal 1 video utama untuk pratinjau",
+    "commandFailed": "Tindakan gagal: {error}"
   },
   "ErrorBoundary": {
     "title": "Terjadi kesalahan",

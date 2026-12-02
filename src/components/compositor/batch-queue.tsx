@@ -49,8 +49,12 @@ export function BatchQueue({ combos }: BatchQueueProps) {
   const overallPct = Math.round(overall * 100);
 
   const handlePickFolder = async () => {
-    const dir = await pickOutputDirectory();
-    if (dir) setOutDir(dir);
+    try {
+      const dir = await pickOutputDirectory();
+      if (dir) setOutDir(dir);
+    } catch (err) {
+      setError(String(err));
+    }
   };
 
   const handleRenderAll = async () => {
@@ -127,6 +131,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
             variant="ghost"
             size="icon-sm"
             title={t("resetFolder")}
+            aria-label={t("resetFolder")}
             disabled={!!queue}
             onClick={resetOutDir}
           >

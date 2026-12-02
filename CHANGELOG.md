@@ -5,6 +5,23 @@ All notable changes to LightShort will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-02
+
+### Added
+
+- `src/lib/i18n-usage.test.ts` updated to support `t.rich` / `t.markup` / `t.raw` and scoped alias parsing, plus `App.commandFailed` localization in `messages/en.json` and `messages/id.json`.
+
+### Changed
+
+- **Template & CI alignment**: added `.gitattributes` (enforcing LF line endings on Windows checkout), anchored `/logs/` and `/dist/` in `.gitignore`, ran `.github/workflows/lint.yml` on `ubuntu-24.04`, enabled `cargo fmt --check`, `cargo check --locked`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` in `.github/actions/checks/action.yml`, and updated `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, and `.github/PULL_REQUEST_TEMPLATE.md`.
+- **Dependencies & build**: updated `@kumix/ui` (`^0.8.1`), `lucide-react` (`^1.86.0`), `@vitejs/plugin-react` (`^6.3.1`), `vite` (`^8.4.1`), and split `motion` chunks cleanly in `vite.config.ts`.
+- **Dynamic window reset size**: updated `window_state::reset_window_state` to read default dimensions from `tauri.conf.json` (`app.windows[0]`).
+
+### Fixed
+
+- **Release workflow race condition**: updated `.github/workflows/release.yml` with `create-release` and `publish-release` jobs around `publish-tauri` (`releaseId` + direct GitHub Release Assets API upload for Windows portable `.exe`) so parallel matrix jobs never collide on release creation.
+- **Hardened store hydration, Settings modal & browser-dev guards**: guarded `hydrate` against corrupt non-object entries and stale ephemeral top-level flags (covered in `src/stores/app-store.test.ts`), added `pr-12` and `toastError` reset error handling in `SettingsDialog`, switched `write_app_config` in `src-tauri/src/lib.rs` to atomic temp-write + rename, and guarded Tauri event/IPC listeners outside Tauri.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

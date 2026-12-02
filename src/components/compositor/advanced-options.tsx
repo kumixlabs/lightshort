@@ -104,6 +104,7 @@ export function AdvancedOptions() {
                   value={typedHex}
                   placeholder="#00FF00"
                   onChange={(e) => handleHexChange(e.currentTarget.value)}
+                  onBlur={() => setTypedHex(hexColor)}
                   className="h-8 w-24 font-mono text-xs uppercase"
                 />
 

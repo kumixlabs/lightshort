@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2, Download, Loader2, RefreshCw, Sparkles } from
 import { useTranslations } from "use-intl";
 
 import { ConfirmDialog } from "@kumix/ui/custom/confirm-dialog";
-import { toastSuccess } from "@kumix/ui/custom/toast";
+import { toastError, toastSuccess } from "@kumix/ui/custom/toast";
 import {
   MorphSelect,
   MorphSelectContent,
@@ -37,16 +37,22 @@ export function SettingsDialog() {
 
   const handleReset = async () => {
     setConfirmReset(false);
-    await resetWindowState();
-    updateSettings(DEFAULT_SETTINGS);
-    toastSuccess({ message: t("resetSuccess") });
+    try {
+      await resetWindowState();
+      updateSettings(DEFAULT_SETTINGS);
+      toastSuccess({ message: t("resetSuccess") });
+    } catch (err) {
+      toastError({
+        message: appT("commandFailed", { error: err instanceof Error ? err.message : String(err) }),
+      });
+    }
   };
 
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto overscroll-none sm:max-w-md">
-          <DialogHeader className="min-w-0">
+          <DialogHeader className="min-w-0 pr-12">
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>{t("description")}</DialogDescription>
           </DialogHeader>

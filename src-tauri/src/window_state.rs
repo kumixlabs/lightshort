@@ -141,6 +141,16 @@ pub fn update_window_geometry(window: &WebviewWindow, force_flush: bool) {
     }
 }
 
+fn default_window_size(app: &AppHandle) -> (f64, f64) {
+    app.config()
+        .app
+        .windows
+        .first()
+        .filter(|w| w.width > 0.0 && w.height > 0.0)
+        .map(|w| (w.width, w.height))
+        .unwrap_or((DEFAULT_WIDTH, DEFAULT_HEIGHT))
+}
+
 #[tauri::command]
 pub fn reset_window_state(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     if let Ok(path) = get_window_state_path(&app) {
@@ -151,8 +161,9 @@ pub fn reset_window_state(app: AppHandle, window: WebviewWindow) -> Result<(), S
             *cur = WindowState::default();
         }
     }
+    let (width, height) = default_window_size(&app);
     let _ = window.unmaximize();
-    let _ = window.set_size(tauri::LogicalSize::new(DEFAULT_WIDTH, DEFAULT_HEIGHT));
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
     let _ = window.center();
     Ok(())
 }

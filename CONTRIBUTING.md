@@ -38,12 +38,14 @@ bun run dev          # frontend only (vite)
 Run all of these before committing:
 
 ```bash
-bun run lint         # biome check
-bun run types:check  # tsc -b
-bun test             # bun test
-bun run build        # tsc -b && vite build
-cargo check          # in src-tauri/
-cargo test           # in src-tauri/
+bun run lint                                       # biome check
+bun run types:check                                # tsc -b
+bun test                                           # bun test
+bun run build                                      # tsc -b && vite build
+cargo fmt --check                                  # in src-tauri/
+cargo check --locked                               # in src-tauri/
+cargo clippy --locked --all-targets -- -D warnings # in src-tauri/
+cargo test --locked                                # in src-tauri/
 ```
 
 ## Project Rules

@@ -7,7 +7,85 @@ on:
       - "v*"
 
 jobs:
+  create-release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.release_id }}
+      release_url: ${{ steps.release.outputs.release_url }}
+      publish_on_complete: ${{ steps.release.outputs.publish_on_complete }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Ensure GitHub release exists
+        id: release
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("node:fs");
+            const config = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
+            const version = config.version;
+            const tagName = `v${version}`;
+            const body = [
+              "See the assets below to download this version.",
+              "The Windows portable executable requires the Microsoft Edge WebView2 Runtime.",
+            ].join("\n");
+
+            const { owner, repo } = context.repo;
+            let release = null;
+
+            try {
+              const found = await github.rest.repos.getReleaseByTag({
+                owner,
+                repo,
+                tag: tagName,
+              });
+              release = found.data;
+            } catch (err) {
+              if (err.status !== 404) throw err;
+            }
+
+            if (!release) {
+              for await (const page of github.paginate.iterator(github.rest.repos.listReleases, {
+                owner,
+                repo,
+                per_page: 100,
+              })) {
+                const match = page.data.find((r) => r.tag_name === tagName);
+                if (match) {
+                  release = match;
+                  break;
+                }
+              }
+            }
+
+            let publishOnComplete = false;
+            if (!release) {
+              const created = await github.rest.repos.createRelease({
+                owner,
+                repo,
+                tag_name: tagName,
+                name: tagName,
+                body,
+                draft: true,
+                prerelease: false,
+                target_commitish: context.sha,
+                generate_release_notes: true,
+              });
+              release = created.data;
+              publishOnComplete = true;
+            } else if (release.draft) {
+              publishOnComplete = true;
+            }
+
+            core.setOutput("release_id", String(release.id));
+            core.setOutput("release_url", release.html_url);
+            core.setOutput("publish_on_complete", String(publishOnComplete));
+
   publish-tauri:
+    needs: create-release
     permissions:
       contents: write
     strategy:
@@ -81,15 +159,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.platform, 'macos-') && '-' || '' }}
         with:
-          tagName: v__VERSION__
-          releaseName: v__VERSION__
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           releaseBody: |
             See the assets below to download this version.
             The Windows portable executable requires the Microsoft Edge WebView2 Runtime.
-          releaseDraft: false
-          prerelease: false
-          generateReleaseNotes: true
-          retryAttempts: 2
+          retryAttempts: 3
           args: ${{ matrix.args }}
           releaseAssetNamePattern: ${{ matrix.assetPattern }}
           uploadPlainBinary: ${{ matrix.uploadPlainBinary }}
@@ -119,12 +193,24 @@ jobs:
           $version = "${{ steps.tauri.outputs.appVersion }}"
           $assetName = "$safeProductName-$version-windows-x64-portable.exe"
           $assetPath = Join-Path $env:RUNNER_TEMP $assetName
-
           Copy-Item -LiteralPath $binaryPath -Destination $assetPath
-          gh release upload "v$version" $assetPath --clobber
+
+          $releaseId = "${{ needs.create-release.outputs.release_id }}"
+          $headers = @{
+            Authorization = "Bearer $($env:GH_TOKEN)"
+            Accept        = "application/vnd.github+json"
+            "User-Agent"  = "kumix-release-workflow"
+          }
+          $existingAssets = Invoke-RestMethod -Uri "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/releases/$releaseId/assets?per_page=100" -Headers $headers
+          $duplicate = $existingAssets | Where-Object { $_.name -eq $assetName }
+          if ($duplicate) {
+            Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/releases/assets/$($duplicate.id)" -Headers $headers | Out-Null
+          }
+          $uploadUri = "https://uploads.github.com/repos/$($env:GITHUB_REPOSITORY)/releases/$releaseId/assets?name=$([uri]::EscapeDataString($assetName))"
+          Invoke-RestMethod -Method Post -Uri $uploadUri -Headers $headers -InFile $assetPath -ContentType "application/octet-stream" | Out-Null
 
       - name: Release summary
-        if: steps.tauri.outputs.releaseHtmlUrl != ''
+        if: needs.create-release.outputs.release_url != ''
         shell: bash
         run: |
           {
@@ -132,6 +218,24 @@ jobs:
             echo ""
             echo "- Platform: \`${{ matrix.name }}\`"
             echo "- Version: \`${{ steps.tauri.outputs.appVersion }}\`"
-            echo "- Release: ${{ steps.tauri.outputs.releaseHtmlUrl }}"
+            echo "- Release: ${{ needs.create-release.outputs.release_url }}"
             echo "- Artifacts: \`${{ steps.tauri.outputs.artifactPaths }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-release:
+    needs: [create-release, publish-tauri]
+    if: needs.create-release.outputs.publish_on_complete == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number("${{ needs.create-release.outputs.release_id }}"),
+              draft: false,
+            });

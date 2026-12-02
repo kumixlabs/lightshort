@@ -16,9 +16,9 @@
 
 - [ ] Lint passes (`bun run lint`)
 - [ ] Type-check passes (`bun run types:check`)
+- [ ] Unit tests pass (`bun test` and `cargo test --locked` in `src-tauri/`)
 - [ ] Frontend build succeeds (`bun run build`)
-- [ ] Rust check passes (`cargo check` in `src-tauri/`)
-- [ ] Unit tests pass (`bun test` and `cargo test` in `src-tauri/`)
+- [ ] Rust format, check, and clippy pass (`cargo fmt --check`, `cargo check --locked`, and `cargo clippy --locked --all-targets -- -D warnings` in `src-tauri/`)
 - [ ] Commit messages follow conventional commits
 - [ ] Documentation updated (README / AGENTS.md, if needed)
 - [ ] Version bumped in `package.json` + `src-tauri/tauri.conf.json` + `src-tauri/Cargo.toml` (if user-facing — keep all three in sync)

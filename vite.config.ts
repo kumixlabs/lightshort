@@ -27,6 +27,7 @@ export default defineConfig({
             return "react";
           if (id.includes("node_modules/lucide-react")) return "icons";
           if (
+            id.includes("node_modules/motion/") ||
             id.includes("node_modules/framer-motion") ||
             id.includes("node_modules/@kumix/ui/dist/components/motion") ||
             id.includes("node_modules/@kumix/ui/dist/components/custom")

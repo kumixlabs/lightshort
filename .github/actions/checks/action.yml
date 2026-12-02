@@ -1,5 +1,5 @@
 name: "Checks"
-description: "Setup Bun, install, lint, typecheck, test, build, cargo check, cargo test"
+description: "Setup Bun, install, lint, typecheck, test, build, cargo fmt, check, clippy, test"
 
 runs:
   using: "composite"
@@ -46,18 +46,30 @@ runs:
 
     - name: Setup Rust
       uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rustfmt, clippy
 
     - name: Setup Rust cache
       uses: Swatinem/rust-cache@v2
       with:
         workspaces: src-tauri
 
+    - name: Rust format
+      shell: bash
+      working-directory: src-tauri
+      run: cargo fmt --check
+
     - name: Rust check
       shell: bash
       working-directory: src-tauri
-      run: cargo check
+      run: cargo check --locked
+
+    - name: Rust clippy
+      shell: bash
+      working-directory: src-tauri
+      run: cargo clippy --locked --all-targets -- -D warnings
 
     - name: Rust test
       shell: bash
       working-directory: src-tauri
-      run: cargo test
+      run: cargo test --locked

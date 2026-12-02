@@ -17,10 +17,10 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Run checks (lint, types, test, build, cargo check, cargo test)
+      - name: Run frontend and Rust checks
         uses: ./.github/actions/checks

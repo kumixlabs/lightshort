@@ -126,6 +126,16 @@ describe("app-store", () => {
     persisted({ settings: { theme: "dark", locale: "id" } });
     const valid = hydrate(JSON.parse(storage["lightshort-settings"]).state, useStore.getState());
     expect(valid.settings).toEqual({ theme: "dark", locale: "id" });
+
+    const corrupt = hydrate("not-an-object", useStore.getState());
+    expect(corrupt.settings).toEqual(DEFAULT_SETTINGS);
+
+    const staleEphemeral = hydrate(
+      { settingsOpen: true, settings: { theme: "dark" } },
+      useStore.getState(),
+    );
+    expect(staleEphemeral.settingsOpen).toBe(false);
+    expect(staleEphemeral.settings.theme).toBe("dark");
   });
 
   it("never persists queue state", () => {

@@ -7,7 +7,8 @@
       "dark": "Dark",
       "system": "System"
     },
-    "emptyPreview": "Add at least 1 main video to preview"
+    "emptyPreview": "Add at least 1 main video to preview",
+    "commandFailed": "Action failed: {error}"
   },
   "ErrorBoundary": {
     "title": "Something went wrong",

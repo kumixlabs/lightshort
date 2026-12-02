@@ -17,6 +17,7 @@ import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, readAppConfig } from "@/lib/commands";
+import { isTauri } from "@/lib/tauri";
 import { stem } from "@/lib/utils";
 import { hydrate, useStore } from "@/stores/app-store";
 import type { Combo } from "@/types";
@@ -63,6 +64,7 @@ export default function App() {
 
   // Listen to Tauri compose progress
   useEffect(() => {
+    if (!isTauri()) return;
     const unlisten = listen<number>("compose-progress", (e) => {
       setQueue((q) => (q ? { ...q, pct: e.payload } : q));
     });
@@ -73,6 +75,7 @@ export default function App() {
 
   // Synchronize store from OS config file and set default Videos directory
   useEffect(() => {
+    if (!isTauri()) return;
     let cancelled = false;
     (async () => {
       try {

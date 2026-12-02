@@ -55,12 +55,17 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 # Install dependencies
 bun install
 
-# Run type check and lint
-bun run types:check
+# Run type check, lint, tests, and frontend build
 bun run lint
-
-# Run unit tests
+bun run types:check
 bun test
+bun run build
+
+# Run Rust format check, check, clippy, and tests (in src-tauri/)
+cargo fmt --check
+cargo check --locked
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 
 # Launch full desktop app in development mode
 bun tauri dev
