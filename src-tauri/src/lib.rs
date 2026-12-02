@@ -13,12 +13,12 @@ struct ComposeState {
     cancelled: Arc<AtomicBool>,
 }
 
-fn no_window(cmd: &mut Command) {
+fn no_window(_cmd: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        _cmd.creation_flags(CREATE_NO_WINDOW);
     }
 }
 
