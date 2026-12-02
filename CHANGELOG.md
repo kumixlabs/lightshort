@@ -5,6 +5,23 @@ All notable changes to LightShort will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- **English and Indonesian interface**: language picker in the new **Settings** dialog. All labels, tooltips, dialogs, and render messages are translated.
+- **Settings dialog** (`Ctrl+,`): language, appearance (light / dark / system), manual update check, and window layout reset. Theme switching moved here from the header.
+- **Window state**: position and size are remembered across launches.
+- **Single instance**: launching LightShort again focuses the running window instead of opening a second app.
+- Error boundary with a one-click reload if the interface crashes.
+- Lint and typecheck CI (`.github/workflows/lint.yml`).
+
+### Changed
+
+- **Updates now restart manually**: new versions are still checked and downloaded in the background on launch, but install only when you click **Restart to update** in the header. The **Auto-update** toggle was removed, and an update never interrupts loaded clips or a running render.
+- The app shell no longer scrolls or rubber-bands; scrolling lives in the editor and preview panels only.
+- Tauri crates updated to 2.13 to match the npm packages (`@tauri-apps/api`, `@tauri-apps/plugin-dialog` 2.9).
+
 ## [0.1.1] - 2026-11-26
 
 ### Added
