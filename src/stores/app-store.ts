@@ -6,7 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { isValidTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, writeAppConfig } from "@/lib/commands";
 import { DEFAULT_OPTS } from "@/lib/compositor";
-import { isTauri } from "@/lib/tauri";
+import { isTauri, supportsInAppUpdates } from "@/lib/tauri";
 import type {
   AppSettings,
   ComposeOptions,
@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   locale: detectLocale(),
 };
 
+let diskConfigTimer: ReturnType<typeof setTimeout> | undefined;
+
 const persistentAppStorage = {
   getItem: (name: string): string | null => {
     try {
@@ -45,9 +47,13 @@ const persistentAppStorage = {
       localStorage.setItem(name, value);
     } catch {}
     if (isTauri()) {
-      writeAppConfig(value).catch((err) => {
-        console.warn("[lightshort] failed to write app config to disk:", err);
-      });
+      if (diskConfigTimer) clearTimeout(diskConfigTimer);
+      diskConfigTimer = setTimeout(() => {
+        diskConfigTimer = undefined;
+        writeAppConfig(value).catch((err) => {
+          console.warn("[lightshort] failed to write app config to disk:", err);
+        });
+      }, 250);
     }
   },
   removeItem: (name: string): void => {
@@ -55,6 +61,10 @@ const persistentAppStorage = {
       localStorage.removeItem(name);
     } catch {}
     if (isTauri()) {
+      if (diskConfigTimer) {
+        clearTimeout(diskConfigTimer);
+        diskConfigTimer = undefined;
+      }
       writeAppConfig("{}").catch(() => {});
     }
   },
@@ -76,6 +86,8 @@ interface AppState {
   // Settings
   settings: AppSettings;
   settingsOpen: boolean;
+  /** Last app version the post-update toast was acknowledged for; `null` until initialized on first run. */
+  lastNotifiedVersion: string | null;
 
   // Updater
   /** Newer release found by `checkForUpdates`. */
@@ -83,6 +95,8 @@ interface AppState {
   updateProgress: { received: number; total: number | null } | null;
   /** Download finished; the user restarts from the header or Settings. */
   updatePendingRestart: boolean;
+  /** True when the current platform/package does not support in-app updates (e.g. non-AppImage Linux or `.portable` Windows). */
+  updateUnsupported: boolean;
   updateError: string | null;
 
   // Actions
@@ -101,6 +115,7 @@ interface AppState {
   setError: (error: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   setSettingsOpen: (open: boolean) => void;
+  setLastNotifiedVersion: (version: string | null) => void;
   /** Checks GitHub Releases once per launch; true when a newer release exists. */
   checkForUpdates: () => Promise<boolean>;
   /** Downloads the release in the background; sets `updatePendingRestart` when ready. */
@@ -114,10 +129,11 @@ interface AppState {
 let stagedUpdate: Update | null = null;
 let stagedDownloaded = false;
 let updaterInFlight = false;
+const UPDATE_CHECK_TIMEOUT_MS = 15_000;
 
 function setStagedUpdate(next: Update | null, downloaded: boolean) {
   if (stagedUpdate && stagedUpdate !== next) {
-    void stagedUpdate.close().catch(() => {});
+    void stagedUpdate.close?.()?.catch(() => {});
   }
   stagedUpdate = next;
   stagedDownloaded = downloaded;
@@ -128,9 +144,10 @@ function formatError(err: unknown): string {
 }
 
 async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Promise<Update | null> {
+  if (import.meta.env.DEV) return null;
   let update = stagedUpdate;
   if (!update) {
-    const found = await check();
+    const found = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
     if (!found?.available) {
       setStagedUpdate(null, false);
       set({ updateAvailable: null, updatePendingRestart: false });
@@ -158,6 +175,37 @@ async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Prom
   return update;
 }
 
+function sanitizeOpts(raw: unknown, fallback: ComposeOptions): ComposeOptions {
+  if (typeof raw !== "object" || raw === null) return fallback;
+  const o = raw as Partial<Record<keyof ComposeOptions, unknown>>;
+  return {
+    mode: o.mode === "reaction" || o.mode === "satisfying" ? o.mode : fallback.mode,
+    pipScale:
+      typeof o.pipScale === "number" &&
+      Number.isFinite(o.pipScale) &&
+      o.pipScale > 0 &&
+      o.pipScale <= 1
+        ? o.pipScale
+        : fallback.pipScale,
+    margin:
+      typeof o.margin === "number" && Number.isFinite(o.margin) && o.margin >= 0
+        ? o.margin
+        : fallback.margin,
+    color:
+      typeof o.color === "string" && /^0x[0-9A-Fa-f]{6}$/.test(o.color) ? o.color : fallback.color,
+    similarity:
+      typeof o.similarity === "number" && Number.isFinite(o.similarity) && o.similarity >= 0
+        ? o.similarity
+        : fallback.similarity,
+    blend:
+      typeof o.blend === "number" && Number.isFinite(o.blend) && o.blend >= 0
+        ? o.blend
+        : fallback.blend,
+    blur:
+      typeof o.blur === "number" && Number.isFinite(o.blur) && o.blur > 0 ? o.blur : fallback.blur,
+  };
+}
+
 /**
  * Validates persisted (localStorage) and on-disk config before it enters the
  * store: keys added in newer versions keep their defaults, and unknown
@@ -166,15 +214,19 @@ async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Prom
 export function hydrate(persisted: unknown, current: AppState): AppState {
   const p =
     typeof persisted === "object" && persisted !== null ? (persisted as Partial<AppState>) : {};
-  const rawOpts = typeof p.opts === "object" && p.opts !== null ? p.opts : {};
   const rawSettings =
     typeof p.settings === "object" && p.settings !== null
       ? (p.settings as Partial<Record<keyof AppSettings, unknown>>)
       : {};
+  const lastNotifiedVersion =
+    typeof p.lastNotifiedVersion === "string" || p.lastNotifiedVersion === null
+      ? p.lastNotifiedVersion
+      : current.lastNotifiedVersion;
   return {
     ...current,
+    lastNotifiedVersion,
     outDir: typeof p.outDir === "string" ? p.outDir : current.outDir,
-    opts: { ...current.opts, ...rawOpts },
+    opts: sanitizeOpts(p.opts, current.opts),
     settings: {
       theme: isValidTheme(rawSettings.theme) ? rawSettings.theme : current.settings.theme,
       locale: isValidLocale(rawSettings.locale) ? rawSettings.locale : current.settings.locale,
@@ -195,17 +247,21 @@ export const useStore = create<AppState>()(
       error: "",
       settings: DEFAULT_SETTINGS,
       settingsOpen: false,
+      lastNotifiedVersion: null,
       updateAvailable: null,
       updateProgress: null,
       updatePendingRestart: false,
+      updateUnsupported: false,
       updateError: null,
 
       updateOpts: (patch) => set((s) => ({ opts: { ...s.opts, ...patch } })),
       resetOpts: () => set((s) => ({ opts: { ...DEFAULT_OPTS, mode: s.opts.mode } })),
       resetOutDir: () => {
-        getDefaultVideoDir().then((dir) => {
-          if (dir) set({ outDir: dir });
-        });
+        void getDefaultVideoDir()
+          .then((dir) => {
+            if (dir) set({ outDir: dir });
+          })
+          .catch(() => {});
       },
       setOutDir: (outDir) => set({ outDir }),
       setComboIdx: (updater) =>
@@ -234,27 +290,40 @@ export const useStore = create<AppState>()(
           settings: { ...s.settings, ...patch },
         })),
       setSettingsOpen: (open) => set({ settingsOpen: open }),
+      setLastNotifiedVersion: (version) => set({ lastNotifiedVersion: version }),
 
       checkForUpdates: async () => {
-        if (!isTauri()) return false;
-        // Already resolved this launch: skip the duplicate network check.
-        if (stagedUpdate && get().updateAvailable) return true;
-        const update = await check();
-        if (!update?.available) {
-          setStagedUpdate(null, false);
-          set({ updateAvailable: null, updatePendingRestart: false });
+        if (!isTauri() || (!import.meta.env.DEV && !(await supportsInAppUpdates()))) {
+          set({ updateUnsupported: true, updateError: null });
           return false;
         }
-        setStagedUpdate(update, false);
-        set({ updateAvailable: update.version, updateError: null });
+        // Already resolved this launch: skip the duplicate network check.
+        if (stagedUpdate && get().updateAvailable) return true;
+        const update = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
+        if (!update?.available) {
+          setStagedUpdate(null, false);
+          set({ updateAvailable: null, updatePendingRestart: false, updateUnsupported: false });
+          return false;
+        }
+        if (import.meta.env.DEV) {
+          // A dev build can inspect available releases without staging an installer.
+          await update.close?.()?.catch(() => {});
+        } else {
+          setStagedUpdate(update, false);
+        }
+        set({ updateAvailable: update.version, updateError: null, updateUnsupported: false });
         return true;
       },
 
       downloadUpdate: async () => {
-        if (!isTauri() || updaterInFlight) return;
+        if (!isTauri() || import.meta.env.DEV || updaterInFlight) return;
         updaterInFlight = true;
         try {
-          set({ updateError: null });
+          if (!(await supportsInAppUpdates())) {
+            set({ updateUnsupported: true, updateError: null });
+            return;
+          }
+          set({ updateError: null, updateUnsupported: false });
           await ensureDownloaded(set);
         } catch (e) {
           if (!stagedDownloaded) setStagedUpdate(null, false);
@@ -266,7 +335,7 @@ export const useStore = create<AppState>()(
 
       installUpdate: async () => {
         // Installing exits the process on Windows, which would kill the FFmpeg render.
-        if (!isTauri() || updaterInFlight || get().queue) return;
+        if (!isTauri() || import.meta.env.DEV || updaterInFlight || get().queue) return;
         updaterInFlight = true;
         try {
           set({ updateError: null });
@@ -287,6 +356,7 @@ export const useStore = create<AppState>()(
       storage: createJSONStorage(() => persistentAppStorage),
       partialize: (s) => ({
         settings: s.settings,
+        lastNotifiedVersion: s.lastNotifiedVersion,
         opts: s.opts,
         outDir: s.outDir,
       }),

@@ -1,11 +1,17 @@
 {
   "App": {
     "name": "LightShort",
-    "tagline": "A lightweight tool for creating engaging short-form videos.",
     "mode": {
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "System",
+      "cycle": "Theme: {current} (click for {next})"
+    },
+    "window": {
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close"
     },
     "emptyPreview": "Add at least 1 main video to preview",
     "commandFailed": "Action failed: {error}"
@@ -16,10 +22,26 @@
     "reload": "Reload app"
   },
   "Header": {
-    "settings": "Settings",
-    "settingsTooltip": "Settings (Ctrl+,)",
+    "menu": {
+      "label": "Menu",
+      "settings": "App settings",
+      "checkUpdates": "Check updates",
+      "about": "About app"
+    },
     "restartToUpdate": "Restart to update",
     "restartToUpdateTooltip": "Install v{version} and restart"
+  },
+  "About": {
+    "description": "A lightweight tool for creating engaging short-form videos.",
+    "version": "Version {version}",
+    "versionDate": "Version dated {date}",
+    "rights": "© {year} <strong>{author}</strong>. All rights reserved."
+  },
+  "Updater": {
+    "updated": "Updated to v{version}.",
+    "desktopOnly": "Update checks are available in the desktop app.",
+    "notInPackaged": "Updates are only available in the packaged app.",
+    "unsupported": "This build uses manual updates."
   },
   "Settings": {
     "title": "Settings",
@@ -41,6 +63,7 @@
     "checkGitHubHint": "Check GitHub Releases for updates",
     "restartToUpdate": "Restart to update",
     "downloadTo": "Download v{version}",
+    "tryAgain": "Try again",
     "checking": "Checking...",
     "updating": "Updating...",
     "upToDate": "Up to date",
@@ -69,7 +92,8 @@
     "satisfyingHint": "Split screen (right half), looped, muted",
     "optional": "Optional",
     "add": "Add",
-    "remove": "Remove"
+    "remove": "Remove",
+    "probeFailed": "Failed to read video metadata: {files}"
   },
   "AdvancedOptions": {
     "title": "Advanced options",
@@ -77,6 +101,7 @@
     "reactionSize": "Reaction size {percent}%",
     "margin": "Margin {px}px",
     "chromaKeyColor": "Chroma key color",
+    "chromaKeyColorPicker": "Pick chroma key color",
     "presetDigital": "Digital",
     "presetStudio": "Studio",
     "presetBlue": "Blue",
@@ -110,7 +135,9 @@
     "play": "Play",
     "previous": "Previous",
     "next": "Next",
-    "replay": "Replay from start"
+    "replay": "Replay from start",
+    "scrubber": "Seek preview timeline",
+    "codecUnsupported": "Preview codec unavailable in WebView — FFmpeg export still works."
   },
   "Footer": {
     "checking": "Checking FFmpeg...",

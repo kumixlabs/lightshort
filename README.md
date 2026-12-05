@@ -19,9 +19,9 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 - **Real-Time Live Preview** — Synchronized multi-video canvas preview with full scrubber controls, replay button, and seamless transitions between video segments without rendering.
 - **Batch Processing with Combinations** — Automatic Cartesian product (`Main × CTA × Reaction`) to generate dozens of short variations in a single queue.
 - **Cancellable Rendering** — Abort active render queues at any moment. LightShort safely terminates FFmpeg process trees and cleans up partial output files.
-- **Dual Persistent Storage** — Settings and selected output folders are preserved across sessions in both `localStorage` and the operating system's configuration directory (`%APPDATA%/lightshort/config.json` on Windows).
+- **Dual Persistent Storage** — Settings, compositor options, update state, and selected output folders are preserved across sessions in both `localStorage` and the OS configuration directory (`%APPDATA%/lightshort/config.json` on Windows, `~/.config/lightshort/config.json` on Linux, `~/Library/Application Support/lightshort/config.json` on macOS).
 - **System PATH Detection** — Live FFmpeg and FFprobe detection displayed in the status footer with direct links for missing binaries.
-- **Automatic Updates** — Checks GitHub Releases on launch and downloads new versions in the background. Installs only when you click **Restart to update**; never interrupts loaded clips or a running render.
+- **Automatic Updates** — Checks GitHub Releases on launch (automatically skipped in portable Windows and non-AppImage Linux builds) and downloads new versions in the background. Installs only when you click **Restart to update**; never interrupts loaded clips or a running render.
 - **English & Indonesian UI** — Language and appearance (light / dark / system) live in Settings (`Ctrl+,`).
 - **Remembers Your Window** — Position and size are restored on launch; a second launch focuses the running app instead of opening a new one.
 

@@ -5,6 +5,23 @@ All notable changes to LightShort will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-05
+
+### Added
+
+- **Frameless title bar & Windows 11 Snap Layouts**: added `TitleBar` (`src/components/layout/title-bar.tsx`) with draggable caption region, split-color branding, theme switcher, utility menu (`App settings`, `Check updates`, `About app`), and native-style window controls on Windows (`src-tauri/tauri.windows.conf.json` + `src-tauri/src/snap_layout.rs`), while preserving native OS frames on macOS/Linux.
+- **About dialog**: added `AboutDialog` (`src/components/settings/about-dialog.tsx`) showing version and release date from `CHANGELOG.md` via `__APP_VERSION_DATE__`.
+- **In-app updater safety & post-update notification**: added `supports_in_app_updates` command gating `.portable` / `-portable.exe` Windows builds, non-AppImage Linux builds, and dev builds; added 15s update check timeout and one-time post-update toast (`Updater.updated`) gated on disk config hydration.
+- **Production browser hardening**: suppressed WebView context menu (`Reload`/`Save As`/`Inspect`, preserving inputs and selected text) and browser find/reload/save/print/devtools shortcuts (`F3`, `F5`, `F12`, `Ctrl+F/G/R/S/P/U`, `Ctrl+Shift+I/J`) in packaged desktop builds.
+- **Test coverage**: ported all `tauri-template` v0.1.5 updater invariant tests into `src/stores/app-store.test.ts` and expanded Rust `validate_ffmpeg_args`/`parse_probe` plus `compositor.test.ts` coverage.
+
+### Fixed
+
+- **Backend FFmpeg & process lifecycle hardening**: scoped `assetProtocol` dynamically per probed file instead of `["**"]`, validated FFmpeg arguments/inputs/outputs (`-pix_fmt yuv420p`, strict `-crf`/`-preset`/`-b:a`/URI checks), ran `probe` and `check_ffmpeg` on async blocking threads (`spawn_blocking`), ensured missing output parent folders are created before render, terminated active `ffmpeg` child processes on `RunEvent::Exit`, eliminated the `compose`/`cancel_compose` spawn race, captured trailing 4KB `stderr`, rejected non-positive probe dimensions, and guarded `src/lib/commands.ts` with `isTauri()`.
+- **Compositor, preview & batch queue reliability**: contained ultra-tall (`>9:16`) inputs without cropping, rounded `pipW` even, synchronized `bgMain`/`bgCta` play/pause and Satisfying loop timestamps in `RealtimePreview`, paused idle chroma-key `requestAnimationFrame` loops cleanly, debounced disk `config.json` writes during slider drags, deferred mid-timeline `syncTime` until metadata loads, prevented double-click/duplicate-key issues in `BatchQueue` with dismissible alerts and `toastError` on `openFolder`, and polished focus indicators and button labels.
+- **Modal backdrop & reset behavior**: offset modal overlays below the `h-10` title bar so window controls remain accessible, closed `SettingsDialog` on settings reset, disabled/spun the Settings Restart button while installing updates, and guarded `MorphSelect` handlers against null clears.
+- **Window state & restart focus hardening**: wrote `window-state.json` atomically (`tmp` + `rename`), clamped restored geometry to `monitor.work_area()` (`clamp_position_to_bounds`), exited fullscreen before unmaximizing in `reset_window_state`, skipped saving bounds while fullscreen, propagated filesystem errors, and raised window focus on launch (`RunEvent::Ready` + initial `PageLoadEvent::Finished`) and single-instance activation via `window_state::focus_window` so Windows auto-update restarts always open in front of other apps.
+
 ## [0.2.1] - 2026-12-02
 
 ### Added

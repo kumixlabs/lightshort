@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslations } from "use-intl";
 
-import { ToastContainer } from "@kumix/ui/custom/toast";
+import { ToastContainer, toastSuccess } from "@kumix/ui/custom/toast";
 import { SoundProvider } from "@kumix/ui/lib/sound";
 import { TooltipProvider } from "@kumix/ui/motion/tooltip";
 import { AdvancedOptions } from "@/components/compositor/advanced-options";
@@ -10,14 +10,14 @@ import { BatchQueue } from "@/components/compositor/batch-queue";
 import { ModeSelector } from "@/components/compositor/mode-selector";
 import { VideoPanels } from "@/components/compositor/video-panel";
 import { Footer } from "@/components/layout/footer";
-import { Header } from "@/components/layout/header";
+import { TitleBar } from "@/components/layout/title-bar";
 import { ComboNavigator } from "@/components/preview/combo-navigator";
 import { RealtimePreview } from "@/components/preview/realtime-preview";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, readAppConfig } from "@/lib/commands";
-import { isTauri } from "@/lib/tauri";
+import { isTauri, supportsInAppUpdates } from "@/lib/tauri";
 import { stem } from "@/lib/utils";
 import { hydrate, useStore } from "@/stores/app-store";
 import type { Combo } from "@/types";
@@ -26,11 +26,13 @@ export default function App() {
   useTheme();
   useKeyboardShortcuts();
   const t = useTranslations("App");
+  const updaterT = useTranslations("Updater");
 
   const lists = useStore((s) => s.lists);
   const comboIdx = useStore((s) => s.comboIdx);
   const opts = useStore((s) => s.opts);
   const setQueue = useStore((s) => s.setQueue);
+  const [configHydrated, setConfigHydrated] = useState(!isTauri());
 
   // Compute all combinations (Cartesian product with optional CTA / Reaction)
   const combos: Combo[] = useMemo(() => {
@@ -69,7 +71,7 @@ export default function App() {
       setQueue((q) => (q ? { ...q, pct: e.payload } : q));
     });
     return () => {
-      unlisten.then((f) => f());
+      void unlisten.then((f) => f()).catch(() => {});
     };
   }, [setQueue]);
 
@@ -84,13 +86,25 @@ export default function App() {
           const parsed = JSON.parse(disk);
           const state = parsed?.state;
           if (state && typeof state === "object") {
-            const { opts, outDir, settings } = state;
+            const { opts, outDir, settings, lastNotifiedVersion } = state;
             useStore.setState((current) =>
-              hydrate({ opts, ...(outDir ? { outDir } : {}), settings }, current),
+              hydrate(
+                {
+                  opts,
+                  ...(outDir ? { outDir } : {}),
+                  settings,
+                  ...(lastNotifiedVersion !== undefined ? { lastNotifiedVersion } : {}),
+                },
+                current,
+              ),
             );
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn("[lightshort] failed to sync disk config on startup:", err);
+      } finally {
+        if (!cancelled) setConfigHydrated(true);
+      }
 
       try {
         const vDir = await getDefaultVideoDir();
@@ -110,21 +124,81 @@ export default function App() {
     };
   }, []);
 
-  // Silent update check once per launch; auto-downloads in background, waits
-  // for manual click on "Restart to update" in header before installing.
+  // Silent update check once per launch on supported packaged builds;
+  // auto-downloads in background, waits for manual click on "Restart to update"
+  // in the title bar before installing.
   useEffect(() => {
-    void useStore
-      .getState()
-      .checkForUpdates()
-      .then((available) => (available ? useStore.getState().downloadUpdate() : undefined))
+    if (import.meta.env.DEV || !isTauri()) return;
+    let active = true;
+    void supportsInAppUpdates()
+      .then((supported) => (supported && active ? useStore.getState().checkForUpdates() : false))
+      .then((available) => (available && active ? useStore.getState().downloadUpdate() : undefined))
       .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Show a one-time confirmation toast after restarting into a newly installed version,
+  // waiting until disk config hydration finishes so `lastNotifiedVersion` isn't raced.
+  useEffect(() => {
+    if (!isTauri() || !configHydrated) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      if (!active) return;
+      const state = useStore.getState();
+      const previous = state.lastNotifiedVersion;
+      if (previous === __APP_VERSION__) return;
+      if (previous === null) {
+        state.setLastNotifiedVersion(__APP_VERSION__);
+        return;
+      }
+      const shown = toastSuccess({
+        id: "updater-updated",
+        message: updaterT("updated", { version: __APP_VERSION__ }),
+        duration: 6000,
+      });
+      if (shown) state.setLastNotifiedVersion(__APP_VERSION__);
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [configHydrated, updaterT]);
+
+  // Suppress WebView's browser context menu (Reload/Save As/Inspect) in packaged
+  // production builds while keeping dev tools available and native Copy/Paste
+  // working inside editable fields or selected text.
+  useEffect(() => {
+    if (import.meta.env.DEV || !isTauri()) return;
+    const onContextMenu = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      const target =
+        event.target instanceof HTMLElement
+          ? event.target
+          : event.target instanceof Node
+            ? event.target.parentElement
+            : null;
+      if (
+        target?.isContentEditable ||
+        target?.closest(
+          'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea',
+        ) ||
+        window.getSelection()?.toString().trim()
+      ) {
+        return;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => window.removeEventListener("contextmenu", onContextMenu);
   }, []);
 
   return (
     <SoundProvider>
       <TooltipProvider delay={300}>
-        <div className="bg-background text-foreground flex h-full w-full flex-col">
-          <Header />
+        <div className="bg-background text-foreground flex h-full w-full flex-col overflow-hidden">
+          <TitleBar />
 
           <main className="flex-1 overflow-y-auto overscroll-none">
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-6">
@@ -138,7 +212,7 @@ export default function App() {
                 </section>
 
                 {/* ===== RIGHT: PREVIEW ===== */}
-                <section className="sticky top-4 flex min-w-0 flex-col gap-3">
+                <section className="mx-auto flex w-full max-w-sm min-w-0 flex-col gap-3 lg:sticky lg:top-4 lg:max-w-none">
                   <ComboNavigator combos={combos} currentCombo={combo} />
 
                   {combo ? (

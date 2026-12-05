@@ -16,6 +16,7 @@ export function ComboNavigator({ combos, currentCombo }: ComboNavigatorProps) {
   const setComboIdx = useStore((s) => s.setComboIdx);
 
   if (!currentCombo) return null;
+  const safeIdx = Math.min(comboIdx, Math.max(combos.length - 1, 0));
 
   return (
     <div className="flex items-center justify-between gap-2">
@@ -23,21 +24,23 @@ export function ComboNavigator({ combos, currentCombo }: ComboNavigatorProps) {
         <Button
           variant="outline"
           size="icon-sm"
+          title={t("previous")}
           aria-label={t("previous")}
-          disabled={comboIdx <= 0}
-          onClick={() => setComboIdx((i) => i - 1)}
+          disabled={safeIdx <= 0}
+          onClick={() => setComboIdx((i) => Math.max(0, i - 1))}
         >
           <ChevronLeft className="size-4" />
         </Button>
-        <span className="text-muted-foreground truncate text-xs">
-          {comboIdx + 1}/{combos.length}: {currentCombo.name}
+        <span className="text-muted-foreground truncate text-xs" title={currentCombo.name}>
+          {safeIdx + 1}/{combos.length}: {currentCombo.name}
         </span>
         <Button
           variant="outline"
           size="icon-sm"
+          title={t("next")}
           aria-label={t("next")}
-          disabled={comboIdx >= combos.length - 1}
-          onClick={() => setComboIdx((i) => i + 1)}
+          disabled={safeIdx >= combos.length - 1}
+          onClick={() => setComboIdx((i) => Math.min(combos.length - 1, i + 1))}
         >
           <ChevronRight className="size-4" />
         </Button>

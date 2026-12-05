@@ -31,12 +31,16 @@ export function VideoPanels() {
 
   const handleAdd = async (key: PanelKey) => {
     try {
-      const items = await pickVideos();
+      const { items, failed } = await pickVideos();
       if (items.length > 0) {
+        setError("");
         addVideos(key, items);
       }
+      if (failed.length > 0) {
+        setError(t("probeFailed", { files: failed.map(basename).join(", ") }));
+      }
     } catch (err) {
-      setError(String(err));
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -59,7 +63,13 @@ export function VideoPanels() {
                 )}
                 <span className="text-muted-foreground/70 text-xs">{hint}</span>
               </div>
-              <Button variant="outline" size="sm" disabled={!!queue} onClick={() => handleAdd(key)}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                disabled={!!queue}
+                onClick={() => void handleAdd(key)}
+              >
                 <Plus className="mr-1.5 size-3.5" />
                 {t("add")}
               </Button>
@@ -72,7 +82,9 @@ export function VideoPanels() {
                     key={`${it.path}-${i}`}
                     className="group hover:bg-accent flex items-center gap-2 rounded px-2 py-1"
                   >
-                    <span className="truncate text-sm">{basename(it.path)}</span>
+                    <span className="min-w-0 truncate text-sm" title={it.path}>
+                      {basename(it.path)}
+                    </span>
                     <Badge variant="secondary" size="sm" className="ml-auto shrink-0">
                       {it.info.w}×{it.info.h} · {formatDuration(it.info.dur)}
                     </Badge>
@@ -81,7 +93,7 @@ export function VideoPanels() {
                       size="icon-sm"
                       className="shrink-0"
                       disabled={!!queue}
-                      aria-label={t("remove")}
+                      aria-label={`${t("remove")} ${basename(it.path)}`}
                       onClick={() => removeVideo(key, i)}
                     >
                       <X className="size-3.5" />

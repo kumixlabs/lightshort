@@ -1,6 +1,6 @@
 [package]
 name = "lightshort"
-version = "0.2.1"
+version = "0.2.2"
 description = "LightShort - A lightweight tool for creating engaging short-form videos."
 authors = ["Kumix Labs"]
 license = "MIT"

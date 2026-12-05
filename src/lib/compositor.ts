@@ -50,7 +50,7 @@ export function buildFilter(
   const { dur, fps } = main;
   const t1 = dur / 2;
   const blur = opts.blur || 20;
-  const pipW = Math.round(W * opts.pipScale);
+  const pipW = Math.max(2, Math.round((W * opts.pipScale) / 2) * 2);
   const pipPos = `main_w-overlay_w-${opts.margin}:main_h-overlay_h-${opts.margin}`;
 
   // Float silence so concat never negotiates the real audio down to the source's 8-bit format.
@@ -68,11 +68,14 @@ export function buildFilter(
     `${src}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=${blur}:2,` +
     `${DIM},setsar=1[${out}];`;
 
+  const contain = (w: number, h: number) =>
+    `scale=${w}:${h}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1`;
+
   // 9:16 frame of one clip: blurred background under contained foreground.
   const frame = (src: string, name: string) =>
     `${src}split=2[${name}_i0][${name}_i1];` +
     bg(`[${name}_i0]`, `${name}_bg`) +
-    `[${name}_i1]scale=${W}:-2,setsar=1[${name}_fg];` +
+    `[${name}_i1]${contain(W, H)}[${name}_fg];` +
     `[${name}_bg][${name}_fg]overlay=(main_w-overlay_w)/2:(main_h-overlay_h)/2[${name}];`;
 
   // `fullChain` builds the whole-length composite and labels it `full`.
@@ -86,8 +89,8 @@ export function buildFilter(
     fullChain =
       `[${reactIdx}:v]fps=${fps},split=2[s0][s1];` +
       bg("[s0]", "sat_bg") +
-      `[s1]scale=${half}:-2,setsar=1[sat_half];` +
-      `[0:v]fps=${fps},scale=${half}:-2,setsar=1[main_half];` +
+      `[s1]${contain(half, H)}[sat_half];` +
+      `[0:v]fps=${fps},${contain(half, H)}[main_half];` +
       `[sat_bg][main_half]overlay=0:${mid}[sat_mid];` +
       `[sat_mid][sat_half]overlay=${half}:${mid},trim=0:${dur},setpts=PTS-STARTPTS[${full}];`;
   } else {
@@ -153,6 +156,8 @@ export function buildFfmpegArgs(
     "[aout]",
     "-c:v",
     "libx264",
+    "-pix_fmt",
+    "yuv420p",
     "-preset",
     "medium",
     "-crf",

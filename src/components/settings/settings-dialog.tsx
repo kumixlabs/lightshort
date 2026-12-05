@@ -40,6 +40,7 @@ export function SettingsDialog() {
     try {
       await resetWindowState();
       updateSettings(DEFAULT_SETTINGS);
+      setOpen(false);
       toastSuccess({ message: t("resetSuccess") });
     } catch (err) {
       toastError({
@@ -68,7 +69,7 @@ export function SettingsDialog() {
                 <div className="w-32 shrink-0">
                   <MorphSelect
                     value={settings.locale}
-                    onValueChange={(v) => updateSettings({ locale: v as Locale })}
+                    onValueChange={(v) => v && updateSettings({ locale: v as Locale })}
                   >
                     <MorphSelectTrigger>
                       <MorphSelectValue />
@@ -88,7 +89,7 @@ export function SettingsDialog() {
                 <div className="w-32 shrink-0">
                   <MorphSelect
                     value={settings.theme}
-                    onValueChange={(v) => updateSettings({ theme: v as Theme })}
+                    onValueChange={(v) => v && updateSettings({ theme: v as Theme })}
                   >
                     <MorphSelectTrigger>
                       <MorphSelectValue />
@@ -139,32 +140,47 @@ export function SettingsDialog() {
 
 function UpdateCheckerRow() {
   const t = useTranslations("Settings");
-  // Local state covers only the manual check; download/install/relaunch go
-  // through the store so background download and this row share one guard.
+  const updaterT = useTranslations("Updater");
+  // Local state covers only the manual check and install trigger; download/install
+  // go through the store so background download and this row share one guard.
   const [status, setStatus] = useState<"idle" | "checking" | "latest">("idle");
+  const [installing, setInstalling] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const updateAvailable = useStore((s) => s.updateAvailable);
   const updateProgress = useStore((s) => s.updateProgress);
   const updatePendingRestart = useStore((s) => s.updatePendingRestart);
+  const updateUnsupported = useStore((s) => s.updateUnsupported);
   const updateError = useStore((s) => s.updateError);
   const checkForUpdates = useStore((s) => s.checkForUpdates);
   const downloadUpdate = useStore((s) => s.downloadUpdate);
   const installUpdate = useStore((s) => s.installUpdate);
   const rendering = useStore((s) => !!s.queue);
 
+  const handleInstallUpdate = async () => {
+    if (installing || rendering) return;
+    setInstalling(true);
+    try {
+      await installUpdate();
+    } finally {
+      setInstalling(false);
+    }
+  };
+
   const handleCheckUpdate = async () => {
     setStatus("checking");
     setCheckError(null);
     try {
       const available = await checkForUpdates();
-      setStatus(available ? "idle" : "latest");
+      const unsupported = useStore.getState().updateUnsupported;
+      setStatus(available || unsupported ? "idle" : "latest");
     } catch (err) {
       setStatus("idle");
       setCheckError(err instanceof Error ? err.message : t("checkUpdateFailed"));
     }
   };
 
-  const busy = !!updateProgress;
+  const downloading = !!updateProgress;
+  const busy = installing || downloading;
   const statusText =
     status === "checking"
       ? t("checkingUpdates")
@@ -182,9 +198,13 @@ function UpdateCheckerRow() {
               ? t("restartToInstall", { version: updateAvailable })
               : updateAvailable
                 ? t("updateAvailable", { version: updateAvailable })
-                : status === "latest"
-                  ? t("upToDateStatus")
-                  : t("checkGitHubHint")));
+                : updateUnsupported
+                  ? import.meta.env.DEV
+                    ? updaterT("notInPackaged")
+                    : updaterT("unsupported")
+                  : status === "latest"
+                    ? t("upToDateStatus")
+                    : t("checkGitHubHint")));
 
   return (
     <div className="flex items-center justify-between gap-4 py-1">
@@ -198,21 +218,30 @@ function UpdateCheckerRow() {
         </div>
       </div>
       <div className="shrink-0">
-        {updateAvailable && !busy ? (
+        {updateAvailable && !downloading && (!import.meta.env.DEV || updatePendingRestart) ? (
           updatePendingRestart ? (
             <Button
               size="sm"
-              disabled={rendering}
-              onClick={() => void installUpdate()}
+              disabled={installing || rendering}
+              onClick={() => void handleInstallUpdate()}
               className="gap-1.5"
             >
-              {t("restartToUpdate")}
-              <ArrowRight className="size-3.5" />
+              {installing ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  {t("updating")}
+                </>
+              ) : (
+                <>
+                  {t("restartToUpdate")}
+                  <ArrowRight className="size-3.5" />
+                </>
+              )}
             </Button>
           ) : (
             <Button size="sm" onClick={() => void downloadUpdate()} className="gap-1.5">
               <Download className="size-3.5" />
-              {t("downloadTo", { version: updateAvailable })}
+              {updateError ? t("tryAgain") : t("downloadTo", { version: updateAvailable })}
             </Button>
           )
         ) : (

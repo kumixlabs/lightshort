@@ -21,7 +21,7 @@ describe("compositor", () => {
     const satisfyingOpts = { ...DEFAULT_OPTS, mode: "satisfying" as const, blur: 25 };
     const filter = buildFilter(mockInfo, satisfyingOpts, { hasCta: false, hasReaction: true });
     expect(filter).toContain("boxblur=25:2");
-    expect(filter).toContain("scale=540:-2");
+    expect(filter).toContain("scale=540:1920:force_original_aspect_ratio=decrease");
     expect(filter).toContain("overlay=0:(main_h-overlay_h)/2");
     expect(filter).toContain("overlay=540:(main_h-overlay_h)/2");
     expect(filter).not.toContain("chromakey");
@@ -61,9 +61,20 @@ describe("compositor", () => {
     expect(args).toContain("satisfying.mp4");
     expect(args).not.toContain("cta.mp4");
     expect(args).toContain("-filter_complex");
+    expect(args).toContain("-pix_fmt");
+    expect(args).toContain("yuv420p");
     expect(args.at(-1)).toBe("out.mp4");
     expect(args.join(" ")).toContain("[vout]");
     expect(args.join(" ")).toContain("[aout]");
+  });
+
+  test("buildFilter contains ultra-tall clips, rounds pipW even, and applies positive margin", () => {
+    const tall: VideoInfo = { w: 720, h: 1680, fps: 30, dur: 5, audio: true };
+    const filter = buildFilter(tall, { ...DEFAULT_OPTS, pipScale: 0.11, margin: 45 });
+    expect(filter).toContain("scale=1080:1920:force_original_aspect_ratio=decrease");
+    // 1080 * 0.11 = 118.8 -> rounded to even width 118 (not odd 119)
+    expect(filter).toContain("scale=118:-2");
+    expect(filter).toContain("overlay=main_w-overlay_w-45:main_h-overlay_h-45");
   });
 
   // Runs the generated graphs through the real ffmpeg; skipped when it is not installed.

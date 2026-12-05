@@ -30,7 +30,10 @@ fn falls_back_for_unknown_fps_and_stream_duration() {
 fn rejects_files_without_video_or_duration() {
     let no_duration =
         br#"{"streams":[{"codec_type":"video","width":1,"height":1,"avg_frame_rate":"25/1"}],"format":{}}"#;
+    let inf_duration =
+        br#"{"streams":[{"codec_type":"video","width":1,"height":1,"avg_frame_rate":"25/1","duration":"inf"}],"format":{"duration":"NaN"}}"#;
     let no_video = br#"{"streams":[],"format":{"duration":"1.0"}}"#;
     assert!(parse_probe(no_duration).is_err());
+    assert!(parse_probe(inf_duration).is_err());
     assert!(parse_probe(no_video).is_err());
 }

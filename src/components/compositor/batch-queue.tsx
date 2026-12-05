@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, FolderOpen, Loader2, RotateCcw } from "lucide-react";
+import { AlertCircle, CheckCircle2, FolderOpen, Loader2, RotateCcw, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 
+import { toastError } from "@kumix/ui/custom/toast";
 import { Alert, AlertDescription, AlertTitle } from "@kumix/ui/reui/alert";
 import { Button } from "@kumix/ui/ui/button";
 import {
@@ -15,6 +16,7 @@ import {
 import { Progress } from "@kumix/ui/ui/progress";
 import { cancelCompose, composeVideo, openFolder, pickOutputDirectory } from "@/lib/commands";
 import { buildFfmpegArgs } from "@/lib/compositor";
+import { joinPath } from "@/lib/utils";
 import { useStore } from "@/stores/app-store";
 import type { Combo } from "@/types";
 
@@ -58,7 +60,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
   };
 
   const handleRenderAll = async () => {
-    if (!ready) return;
+    if (!ready || useStore.getState().queue) return;
     cancelRequested.current = false;
     setCancelling(false);
     setDialogOpen(true);
@@ -72,7 +74,8 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       if (cancelRequested.current) break;
 
       const { m, c, r, name } = combos[i];
-      const output = `${outDir}/short-${String(i + 1).padStart(3, "0")}_${name}.mp4`;
+      const safeName = name.length > 80 ? name.slice(0, 80) : name;
+      const output = joinPath(outDir, `short-${String(i + 1).padStart(3, "0")}_${safeName}.mp4`);
       setQueue({ done: i, pct: 0, total: combos.length });
 
       try {
@@ -121,7 +124,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       {/* Output folder */}
       <div className="border-border bg-card flex items-center justify-between gap-2 rounded-lg border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-sm font-semibold">{t("output")}</span>
+          <span className="shrink-0 text-sm font-semibold">{t("output")}</span>
           <span className="text-muted-foreground truncate text-sm">
             {outDir || t("selectFolder")}
           </span>
@@ -147,10 +150,24 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       {/* Errors & Alerts */}
       {error && (
         <Alert variant="destructive">
-          <AlertTitle>{t("error")}</AlertTitle>
-          <AlertDescription className="max-h-40 overflow-auto whitespace-pre-wrap">
-            {error}
-          </AlertDescription>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <AlertTitle>{t("error")}</AlertTitle>
+              <AlertDescription className="max-h-40 overflow-auto whitespace-pre-wrap">
+                {error}
+              </AlertDescription>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("close")}
+              title={t("close")}
+              onClick={() => setError("")}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
         </Alert>
       )}
 
@@ -232,8 +249,8 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
               <div className="border-border bg-muted/30 max-h-40 overflow-y-auto rounded-md border p-2">
                 <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-xs">
-                  {failures.map((f) => (
-                    <li key={f} className="truncate" title={f}>
+                  {failures.map((f, idx) => (
+                    <li key={`${f}-${idx}`} className="truncate" title={f}>
                       {f}
                     </li>
                   ))}
@@ -242,7 +259,13 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
               <DialogFooter>
                 {outDir && (
-                  <Button variant="outline" size="sm" onClick={() => openFolder(outDir)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void openFolder(outDir).catch((err) => toastError({ message: String(err) }))
+                    }
+                  >
                     <FolderOpen className="mr-1.5 size-3.5" />
                     {t("openFolder")}
                   </Button>
@@ -270,7 +293,13 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
               <DialogFooter>
                 {outDir && (
-                  <Button variant="outline" size="sm" onClick={() => openFolder(outDir)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void openFolder(outDir).catch((err) => toastError({ message: String(err) }))
+                    }
+                  >
                     <FolderOpen className="mr-1.5 size-3.5" />
                     {t("openFolder")}
                   </Button>

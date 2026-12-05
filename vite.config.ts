@@ -8,9 +8,20 @@ import { defineConfig } from "vite";
 const { version } = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "package.json"), "utf8"),
 ) as { version: string };
+const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const versionDatePattern = new RegExp(`^## \\[?${escapedVersion}\\]? - (.+)$`);
+const versionDate =
+  readFileSync(resolve(import.meta.dirname, "CHANGELOG.md"), "utf8")
+    .split(/\r?\n/)
+    .map((line) => line.match(versionDatePattern)?.[1]?.trim())
+    .find(Boolean) ?? null;
 
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_VERSION_DATE__: JSON.stringify(versionDate),
+  },
+  css: { postcss: {} },
   plugins: [react(), tailwindcss()],
   build: {
     emptyOutDir: true,

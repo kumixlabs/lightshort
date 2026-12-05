@@ -21,7 +21,7 @@ A clear and concise description of what you expected to happen.
 
 **Environment:**
 
-- LightShort version: [e.g., 0.2.0]
+- LightShort version: [e.g., 0.2.2]
 - OS: [e.g., Windows 11, macOS 15, Ubuntu 24.04]
 
 **Additional context**

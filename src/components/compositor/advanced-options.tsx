@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -19,6 +19,10 @@ export function AdvancedOptions() {
   const opts = useStore((s) => s.opts);
   const updateOpts = useStore((s) => s.updateOpts);
   const resetOpts = useStore((s) => s.resetOpts);
+  const sizeLabelId = useId();
+  const marginLabelId = useId();
+  const hexInputId = useId();
+  const blurLabelId = useId();
 
   const hexColor = opts.color.startsWith("0x") ? `#${opts.color.slice(2)}` : opts.color;
   const [typedHex, setTypedHex] = useState(hexColor);
@@ -27,7 +31,7 @@ export function AdvancedOptions() {
     setTypedHex(hexColor);
   }, [hexColor]);
 
-  const num = (v: number | readonly number[] | null) => (Array.isArray(v) ? v[0] : (v ?? 0));
+  const num = (v: number | readonly number[] | null) => (Array.isArray(v) ? v[0] : v) ?? 0;
 
   const handleHexChange = (val: string) => {
     let clean = val.trim();
@@ -44,7 +48,7 @@ export function AdvancedOptions() {
   return (
     <Collapsible defaultOpen={false} className="border-border bg-card rounded-lg border">
       <div className="flex items-center justify-between px-4 py-2.5">
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex flex-1 cursor-pointer items-center text-sm">
+        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex flex-1 cursor-pointer items-center rounded-sm text-sm outline-none focus-visible:ring-2">
           {t("title")}
         </CollapsibleTrigger>
         <Button
@@ -62,33 +66,38 @@ export function AdvancedOptions() {
         {/* Reaction Mode Options */}
         {opts.mode === "reaction" && (
           <>
-            <label className="text-muted-foreground grid gap-2 text-sm">
-              <span>{t("reactionSize", { percent: Math.round(opts.pipScale * 100) })}</span>
+            <div className="text-muted-foreground grid gap-2 text-sm">
+              <span id={sizeLabelId}>
+                {t("reactionSize", { percent: Math.round(opts.pipScale * 100) })}
+              </span>
               <Slider
+                aria-labelledby={sizeLabelId}
                 min={10}
                 max={50}
                 value={[Math.round(opts.pipScale * 100)]}
                 onValueChange={(v) => updateOpts({ pipScale: num(v) / 100 })}
               />
-            </label>
+            </div>
 
-            <label className="text-muted-foreground grid gap-2 text-sm">
-              <span>{t("margin", { px: opts.margin })}</span>
+            <div className="text-muted-foreground grid gap-2 text-sm">
+              <span id={marginLabelId}>{t("margin", { px: opts.margin })}</span>
               <Slider
+                aria-labelledby={marginLabelId}
                 min={0}
                 max={80}
                 step={5}
                 value={[opts.margin]}
                 onValueChange={(v) => updateOpts({ margin: num(v) })}
               />
-            </label>
+            </div>
 
             <div className="text-muted-foreground grid gap-2 text-sm">
-              <span>{t("chromaKeyColor")}</span>
+              <label htmlFor={hexInputId}>{t("chromaKeyColor")}</label>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="border-border relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border">
+                <div className="border-border focus-within:ring-ring relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border focus-within:ring-2">
                   <input
                     type="color"
+                    aria-label={t("chromaKeyColorPicker")}
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                     value={hexColor.toLowerCase()}
                     onChange={(e) =>
@@ -99,6 +108,7 @@ export function AdvancedOptions() {
                 </div>
 
                 <Input
+                  id={hexInputId}
                   type="text"
                   maxLength={7}
                   value={typedHex}
@@ -131,16 +141,17 @@ export function AdvancedOptions() {
 
         {/* Satisfying Mode Options */}
         {opts.mode === "satisfying" && (
-          <label className="text-muted-foreground grid gap-2 text-sm">
-            <span>{t("backgroundBlur", { px: opts.blur })}</span>
+          <div className="text-muted-foreground grid gap-2 text-sm">
+            <span id={blurLabelId}>{t("backgroundBlur", { px: opts.blur })}</span>
             <Slider
+              aria-labelledby={blurLabelId}
               min={5}
               max={60}
               step={5}
               value={[opts.blur]}
               onValueChange={(v) => updateOpts({ blur: num(v) })}
             />
-          </label>
+          </div>
         )}
       </CollapsibleContent>
     </Collapsible>

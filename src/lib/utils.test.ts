@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { basename, formatBytes, formatDuration, stem } from "./utils";
+import { basename, formatBytes, formatDuration, joinPath, stem } from "./utils";
 
 describe("utils", () => {
   test("basename handles unix and windows paths", () => {
@@ -9,9 +9,15 @@ describe("utils", () => {
     expect(basename("simple.mp4")).toBe("simple.mp4");
   });
 
-  test("stem strips extension and sanitizes characters", () => {
+  test("stem strips extension, sanitizes characters, and caps length", () => {
     expect(stem("/path/to/video.mp4")).toBe("video");
     expect(stem("C:\\My Videos\\clip #1 (final).mov")).toBe("clip_1_final_");
+    expect(stem(`${"a".repeat(120)}.mp4`).length).toBe(80);
+  });
+
+  test("joinPath preserves native separator", () => {
+    expect(joinPath("C:\\Videos\\", "out.mp4")).toBe("C:\\Videos\\out.mp4");
+    expect(joinPath("/home/user/videos/", "/out.mp4")).toBe("/home/user/videos/out.mp4");
   });
 
   test("formatDuration formats seconds to m:ss.s", () => {
@@ -22,6 +28,8 @@ describe("utils", () => {
 
   test("formatBytes picks the largest unit and trims zeros", () => {
     expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(-10)).toBe("0 B");
+    expect(formatBytes(Number.NaN)).toBe("0 B");
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(5 * 1024 ** 3)).toBe("5 GB");

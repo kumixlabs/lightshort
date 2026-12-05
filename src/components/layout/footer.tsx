@@ -54,13 +54,13 @@ export function Footer() {
           )}
 
           {ffmpegStatus === "missing" && (
-            <div className="text-destructive flex items-center gap-2">
+            <div className="text-destructive flex min-w-0 flex-wrap items-center gap-2">
               <span className="bg-destructive size-2 shrink-0 rounded-full" />
               <span className="font-medium">{t("missing")}</span>
               <span className="text-muted-foreground hidden sm:inline">{t("missingHint")}</span>
               <button
                 type="button"
-                onClick={() => openUrl("https://ffmpeg.org/download.html")}
+                onClick={() => void openUrl("https://ffmpeg.org/download.html").catch(() => {})}
                 className="text-primary cursor-pointer font-medium underline underline-offset-2 hover:opacity-80"
               >
                 {t("installGuide")}
