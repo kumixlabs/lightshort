@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Download, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Globe,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  Sparkles,
+  SunMoon,
+} from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { ConfirmDialog } from "@kumix/ui/custom/confirm-dialog";
@@ -12,19 +23,46 @@ import {
   MorphSelectValue,
 } from "@kumix/ui/motion/select-morph";
 import { Button } from "@kumix/ui/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@kumix/ui/ui/dialog";
-import { Label } from "@kumix/ui/ui/label";
-import { Separator } from "@kumix/ui/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@kumix/ui/ui/dialog";
 import { resetWindowState } from "@/lib/tauri";
 import { formatBytes } from "@/lib/utils";
 import { DEFAULT_SETTINGS, useStore } from "@/stores/app-store";
 import type { Locale, Theme } from "@/types";
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-muted-foreground pt-4 pb-1 text-xs font-medium tracking-wide uppercase">
+      {children}
+    </p>
+  );
+}
+
+function SettingRow({
+  icon: Icon,
+  label,
+  hint,
+  children,
+}: {
+  icon: typeof Globe;
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="bg-muted/60 flex size-8 shrink-0 items-center justify-center rounded-lg">
+          <Icon className="text-muted-foreground size-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{label}</p>
+          {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+        </div>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
 
 export function SettingsDialog() {
   const t = useTranslations("Settings");
@@ -52,75 +90,74 @@ export function SettingsDialog() {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto overscroll-none sm:max-w-md">
-          <DialogHeader className="min-w-0 pr-12">
-            <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>{t("description")}</DialogDescription>
-          </DialogHeader>
-
-          <div className="min-w-0 space-y-5">
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold">{t("general")}</h3>
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <Label>{t("language")}</Label>
-                  <p className="text-muted-foreground text-xs">{t("languageHint")}</p>
-                </div>
-                <div className="w-32 shrink-0">
-                  <MorphSelect
-                    value={settings.locale}
-                    onValueChange={(v) => v && updateSettings({ locale: v as Locale })}
-                  >
-                    <MorphSelectTrigger>
-                      <MorphSelectValue />
-                    </MorphSelectTrigger>
-                    <MorphSelectContent>
-                      <MorphSelectItem value="en">English</MorphSelectItem>
-                      <MorphSelectItem value="id">Indonesia</MorphSelectItem>
-                    </MorphSelectContent>
-                  </MorphSelect>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <Label>{t("appearance")}</Label>
-                  <p className="text-muted-foreground text-xs">{t("appearanceHint")}</p>
-                </div>
-                <div className="w-32 shrink-0">
-                  <MorphSelect
-                    value={settings.theme}
-                    onValueChange={(v) => v && updateSettings({ theme: v as Theme })}
-                  >
-                    <MorphSelectTrigger>
-                      <MorphSelectValue />
-                    </MorphSelectTrigger>
-                    <MorphSelectContent>
-                      <MorphSelectItem value="system">{appT("mode.system")}</MorphSelectItem>
-                      <MorphSelectItem value="light">{appT("mode.light")}</MorphSelectItem>
-                      <MorphSelectItem value="dark">{appT("mode.dark")}</MorphSelectItem>
-                    </MorphSelectContent>
-                  </MorphSelect>
-                </div>
-              </div>
-            </section>
-
-            <Separator />
-
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold">{t("updates")}</h3>
-              <UpdateCheckerRow />
-            </section>
-
-            <Separator />
-
-            <div className="flex items-center justify-between">
-              <Button variant="outline" size="sm" onClick={() => setConfirmReset(true)}>
-                {t("reset")}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-                {t("close")}
-              </Button>
+        <DialogContent
+          showCloseButton
+          className="border-border w-140 max-w-[92vw] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[92vw]"
+        >
+          <DialogTitle className="sr-only">{t("title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("description")}</DialogDescription>
+          <div className="border-border flex min-w-0 items-center gap-2 border-b px-5 py-4 pr-12">
+            <Settings className="text-muted-foreground size-5 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">{t("title")}</h2>
+              <p className="text-muted-foreground truncate text-xs">{t("description")}</p>
             </div>
+          </div>
+
+          <div className="max-h-[70vh] min-w-0 overflow-y-auto overscroll-none px-5 pb-4">
+            <SectionTitle>{t("general")}</SectionTitle>
+            <SettingRow icon={Globe} label={t("language")} hint={t("languageHint")}>
+              <div className="w-52">
+                <MorphSelect
+                  value={settings.locale}
+                  onValueChange={(v) => v && updateSettings({ locale: v as Locale })}
+                >
+                  <MorphSelectTrigger>
+                    <MorphSelectValue />
+                  </MorphSelectTrigger>
+                  <MorphSelectContent>
+                    <MorphSelectItem value="en">English</MorphSelectItem>
+                    <MorphSelectItem value="id">Indonesia</MorphSelectItem>
+                  </MorphSelectContent>
+                </MorphSelect>
+              </div>
+            </SettingRow>
+            <div className="border-border border-t" />
+            <SettingRow icon={SunMoon} label={t("appearance")} hint={t("appearanceHint")}>
+              <div className="w-52">
+                <MorphSelect
+                  value={settings.theme}
+                  onValueChange={(v) => v && updateSettings({ theme: v as Theme })}
+                >
+                  <MorphSelectTrigger>
+                    <MorphSelectValue />
+                  </MorphSelectTrigger>
+                  <MorphSelectContent>
+                    <MorphSelectItem value="system">{appT("mode.system")}</MorphSelectItem>
+                    <MorphSelectItem value="light">{appT("mode.light")}</MorphSelectItem>
+                    <MorphSelectItem value="dark">{appT("mode.dark")}</MorphSelectItem>
+                  </MorphSelectContent>
+                </MorphSelect>
+              </div>
+            </SettingRow>
+
+            <SectionTitle>{t("updates")}</SectionTitle>
+            <UpdateCheckerRow />
+          </div>
+
+          <div className="border-border bg-muted/20 flex items-center justify-between border-t px-5 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmReset(true)}
+              className="text-muted-foreground hover:text-foreground text-xs"
+            >
+              <RotateCcw className="mr-1.5 size-3.5" />
+              {t("reset")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
+              {t("close")}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -207,67 +244,75 @@ function UpdateCheckerRow() {
                     : t("checkGitHubHint")));
 
   return (
-    <div className="flex items-center justify-between gap-4 py-1">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
-          <Sparkles className="text-muted-foreground size-4" />
+    <div className="flex flex-col gap-2 py-3">
+      <div className="flex min-w-0 items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="bg-muted/60 flex size-8 shrink-0 items-center justify-center rounded-lg">
+            <Sparkles className="text-muted-foreground size-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{t("appVersion", { version: __APP_VERSION__ })}</p>
+            <p
+              className={`truncate text-xs ${
+                checkError || updateError ? "text-destructive" : "text-muted-foreground"
+              }`}
+            >
+              {statusText}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{t("appVersion", { version: __APP_VERSION__ })}</p>
-          <p className="text-muted-foreground truncate text-xs">{statusText}</p>
-        </div>
-      </div>
-      <div className="shrink-0">
-        {updateAvailable && !downloading && (!import.meta.env.DEV || updatePendingRestart) ? (
-          updatePendingRestart ? (
+        <div className="shrink-0">
+          {updateAvailable && !downloading && (!import.meta.env.DEV || updatePendingRestart) ? (
+            updatePendingRestart ? (
+              <Button
+                size="sm"
+                disabled={installing || rendering}
+                onClick={() => void handleInstallUpdate()}
+                className="gap-1.5"
+              >
+                {installing ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t("updating")}
+                  </>
+                ) : (
+                  <>
+                    {t("restartToUpdate")}
+                    <ArrowRight className="size-3.5" />
+                  </>
+                )}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void downloadUpdate()} className="gap-1.5">
+                <Download className="size-3.5" />
+                {updateError ? t("tryAgain") : t("downloadTo", { version: updateAvailable })}
+              </Button>
+            )
+          ) : (
             <Button
+              variant="outline"
               size="sm"
-              disabled={installing || rendering}
-              onClick={() => void handleInstallUpdate()}
+              disabled={status === "checking" || busy}
+              onClick={handleCheckUpdate}
               className="gap-1.5"
             >
-              {installing ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin" />
-                  {t("updating")}
-                </>
+              {status === "checking" || busy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : status === "latest" ? (
+                <CheckCircle2 className="size-3.5 text-emerald-500" />
               ) : (
-                <>
-                  {t("restartToUpdate")}
-                  <ArrowRight className="size-3.5" />
-                </>
+                <RefreshCw className="size-3.5" />
               )}
+              {status === "checking"
+                ? t("checking")
+                : busy
+                  ? t("updating")
+                  : status === "latest"
+                    ? t("upToDate")
+                    : t("checkUpdates")}
             </Button>
-          ) : (
-            <Button size="sm" onClick={() => void downloadUpdate()} className="gap-1.5">
-              <Download className="size-3.5" />
-              {updateError ? t("tryAgain") : t("downloadTo", { version: updateAvailable })}
-            </Button>
-          )
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={status === "checking" || busy}
-            onClick={handleCheckUpdate}
-            className="gap-1.5"
-          >
-            {status === "checking" || busy ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : status === "latest" ? (
-              <CheckCircle2 className="size-3.5 text-emerald-500" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
-            {status === "checking"
-              ? t("checking")
-              : busy
-                ? t("updating")
-                : status === "latest"
-                  ? t("upToDate")
-                  : t("checkUpdates")}
-          </Button>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

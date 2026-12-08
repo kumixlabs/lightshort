@@ -193,15 +193,17 @@ export function BatchQueue({ combos }: BatchQueueProps) {
       >
         <DialogContent
           showCloseButton={!queue}
-          className="w-full max-w-md overflow-hidden sm:max-w-md"
+          className="border-border w-full max-w-md gap-0 overflow-hidden rounded-xl p-0 sm:max-w-md"
         >
           {queue ? (
             /* RENDERING STATE */
-            <div className="flex min-w-0 flex-col gap-4 py-1">
-              <DialogHeader className="min-w-0">
+            <>
+              <DialogHeader className="border-border min-w-0 border-b px-5 py-4">
                 <div className="flex items-center gap-2">
                   <Loader2 className="text-primary size-4 shrink-0 animate-spin" />
-                  <DialogTitle>{t("renderingTitle")}</DialogTitle>
+                  <DialogTitle className="text-base font-semibold">
+                    {t("renderingTitle")}
+                  </DialogTitle>
                 </div>
                 <DialogDescription
                   className="block w-full min-w-0 truncate text-xs"
@@ -211,7 +213,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 px-5 py-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground font-medium">
                     {t("videoOf", { done: queue.done + 1, total: queue.total })}
@@ -221,7 +223,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                 <Progress value={overallPct} />
               </div>
 
-              <DialogFooter className="mt-1">
+              <DialogFooter className="border-border bg-muted/20 m-0 flex items-center justify-end gap-2 rounded-none border-t px-5 py-3">
                 <Button variant="outline" size="sm" disabled={cancelling} onClick={handleCancel}>
                   {cancelling ? (
                     <>
@@ -233,31 +235,33 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                   )}
                 </Button>
               </DialogFooter>
-            </div>
+            </>
           ) : failures.length > 0 ? (
             /* FAILURE STATE */
-            <div className="flex min-w-0 flex-col gap-4 py-1">
-              <DialogHeader className="min-w-0">
+            <>
+              <DialogHeader className="border-border min-w-0 border-b px-5 py-4 pr-12">
                 <div className="text-destructive flex items-center gap-2">
                   <AlertCircle className="size-5 shrink-0" />
-                  <DialogTitle>{t("failedTitle")}</DialogTitle>
+                  <DialogTitle className="text-base font-semibold">{t("failedTitle")}</DialogTitle>
                 </div>
-                <DialogDescription className="min-w-0">
+                <DialogDescription className="min-w-0 text-xs">
                   {t("failedDescription", { count: failures.length })}
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="border-border bg-muted/30 max-h-40 overflow-y-auto rounded-md border p-2">
-                <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-xs">
-                  {failures.map((f, idx) => (
-                    <li key={`${f}-${idx}`} className="truncate" title={f}>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
+              <div className="px-5 py-4">
+                <div className="border-border bg-muted/30 max-h-40 overflow-y-auto overscroll-none rounded-md border p-2">
+                  <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-xs">
+                    {failures.map((f, idx) => (
+                      <li key={`${f}-${idx}`} className="truncate" title={f}>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
-              <DialogFooter>
+              <DialogFooter className="border-border bg-muted/20 m-0 flex items-center justify-end gap-2 rounded-none border-t px-5 py-3">
                 {outDir && (
                   <Button
                     variant="outline"
@@ -274,24 +278,27 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                   {t("close")}
                 </Button>
               </DialogFooter>
-            </div>
+            </>
           ) : (
             /* SUCCESS STATE */
-            <div className="flex min-w-0 flex-col gap-4 py-1">
-              <DialogHeader className="min-w-0">
+            <>
+              <DialogHeader className="border-border min-w-0 border-b px-5 py-4 pr-12">
                 <div className="flex items-center gap-2 text-emerald-500">
                   <CheckCircle2 className="size-5 shrink-0" />
-                  <DialogTitle>{t("successTitle")}</DialogTitle>
+                  <DialogTitle className="text-base font-semibold">{t("successTitle")}</DialogTitle>
                 </div>
+              </DialogHeader>
+
+              <div className="px-5 py-4">
                 <DialogDescription
                   className="text-muted-foreground min-w-0 text-xs wrap-break-word"
                   title={doneMsg}
                 >
                   {doneMsg || t("successDefault", { count: combos.length })}
                 </DialogDescription>
-              </DialogHeader>
+              </div>
 
-              <DialogFooter>
+              <DialogFooter className="border-border bg-muted/20 m-0 flex items-center justify-end gap-2 rounded-none border-t px-5 py-3">
                 {outDir && (
                   <Button
                     variant="outline"
@@ -308,7 +315,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                   {t("done")}
                 </Button>
               </DialogFooter>
-            </div>
+            </>
           )}
         </DialogContent>
       </Dialog>

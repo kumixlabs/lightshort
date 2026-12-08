@@ -25,7 +25,7 @@ export function AboutDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm"
+        className="border-border max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm"
         finalFocus={returnFocus}
       >
         <DialogHeader className="items-center pt-4 text-center">
