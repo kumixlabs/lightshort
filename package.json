@@ -40,10 +40,10 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "lucide-react": "^1.89.0",
-    "motion": "^15.0.1",
+    "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "use-intl": "^4.15.2",
+    "use-intl": "^4.16.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -60,6 +60,6 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
