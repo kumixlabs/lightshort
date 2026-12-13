@@ -5,6 +5,18 @@ All notable changes to LightShort will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-13
+
+### Changed
+
+- Background blur slider is now shown in both `reaction` and `satisfying` modes; the blur already applied to both.
+- Audio from every clip is normalized to 48 kHz stereo before the CTA splice. Mixed sample rates or channel layouts no longer break `concat` on FFmpeg < 7, and every Short renders as 48 kHz stereo.
+
+### Fixed
+
+- Batch queue now reports how many Shorts rendered when a render is cancelled or when some renders fail.
+- Preview timeline math lives in `src/lib/timeline.ts` (unit-tested) and the scrubber no longer re-renders on every animation frame.
+
 ## [0.2.3] - 2026-12-08
 
 ### Changed

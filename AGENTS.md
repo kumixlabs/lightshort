@@ -28,9 +28,9 @@
   - `satisfying` mode: 9:16 blurred background + side-by-side split screen (540px Main left | 540px Satisfying right).
   - Optional CTA: spliced at mid-duration when present.
   - Optional Secondary: supports Main-only composition without secondary video.
-  - Clips without an audio stream get generated silence (`anullsrc`), so `[aout]` always exists.
+  - Clips without an audio stream get generated silence (`anullsrc`), so `[aout]` always exists. Every audio branch is normalized with `aresample=48000` + `aformat=fltp:stereo` before `concat` (FFmpeg < 7 cannot mix sample rates or layouts).
 - Updater: manual restart. `checkForUpdates()` resolves the release once per launch, `downloadUpdate()` fetches it in the background, `installUpdate()` installs + relaunches and refuses to run while a render `queue` is active. `App.tsx` checks + downloads on launch (after disk config hydration) on supported packaged builds and shows a one-time post-update toast; `TitleBar` shows **Restart to update**.
-- Realtime Preview: `src/components/preview/realtime-preview.tsx` provides synchronized multi-video playback, canvas chroma keying, auto-pausing on render start, and 3-stage seamless segment transitions.
+- Realtime Preview: `src/components/preview/realtime-preview.tsx` provides synchronized multi-video playback, canvas chroma keying, auto-pausing on render start, and 3-stage seamless segment transitions. Segment math is pure and unit-tested in `src/lib/timeline.ts` (`segmentAt`, `timelineTargets`); `applyTimeline(t, play)` is the single place that parks/plays clips.
 - Release CI: `.github/workflows/release.yml` (Windows/macOS/Linux matrix; release on `v*` tags or `workflow_dispatch`). Lint/typecheck CI: `.github/workflows/lint.yml`.
 
 # Key rules

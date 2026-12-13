@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { Button } from "@kumix/ui/ui/button";
 import { BG_DIM } from "@/lib/compositor";
+import { type Segment, segmentAt, timelineTargets } from "@/lib/timeline";
 import { useStore } from "@/stores/app-store";
 import type { ComposeOptions, VideoInfo } from "@/types";
 
@@ -43,6 +44,8 @@ function flushPendingSync(el: HTMLVideoElement) {
   syncTime(el, Number(pending));
 }
 
+const logPlayError = (err: unknown) => console.error("Preview clip play error:", err);
+
 /**
  * Realtime Short preview (9:16) without rendering:
  * - mode 'reaction': Main 9:16 + green screen chroma key PiP.
@@ -63,44 +66,81 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [mediaError, setMediaError] = useState(false);
-  const segRef = useRef<1 | 2 | 3>(1);
+  /** Segment driving the playback clock; kept in step with `time` by `applyTimeline`. */
+  const segRef = useRef<Segment>(1);
+  /** Last `time` pushed to React. The scrubber only resolves 0.1 s, so skip faster updates. */
+  const shownRef = useRef(0);
 
   const rendering = Boolean(useStore((s) => s.queue));
+
+  const hasCta = Boolean(paths.cta && info.cta);
+  const hasSec = Boolean(paths.reaction);
+  const isSatisfying = opts.mode === "satisfying" && hasSec;
+  const mainDur = info.main.dur;
+  const t1 = mainDur / 2;
+  const ctaDur = hasCta && info.cta ? info.cta.dur : 0;
+  const total = mainDur + ctaDur;
+  const seg = segmentAt(time, { t1, ctaDur, hasCta });
+
+  const { main: pathMain, cta: pathCta, reaction: pathReaction } = paths;
+
+  const pauseAll = useCallback(() => {
+    for (const r of [fgMain, bgMain, fgCta, bgCta, reactV, fgSat, bgSat]) {
+      r.current?.pause();
+    }
+  }, []);
+
+  /** Parks every clip at its position for timeline time `t`, then plays the active ones. */
+  const applyTimeline = useCallback(
+    (at: number, play: boolean) => {
+      const { seg, main, cta, secondary } = timelineTargets(at, { t1, ctaDur, hasCta });
+      segRef.current = seg;
+      shownRef.current = at;
+      setTime(at);
+      pauseAll();
+
+      for (const el of [fgMain.current, bgMain.current]) {
+        if (el) el.currentTime = main;
+      }
+      for (const el of [fgCta.current, bgCta.current]) {
+        if (el) el.currentTime = cta;
+      }
+      if (hasSec) {
+        if (reactV.current) reactV.current.muted = true;
+        for (const el of [reactV.current, fgSat.current, bgSat.current]) {
+          if (!el) continue;
+          if (secondary !== null) syncTime(el, secondary);
+          if (play && seg !== 2) safePlay(el, logPlayError);
+        }
+      }
+
+      if (!play) return;
+      if (seg === 2) {
+        safePlay(fgCta.current, logPlayError);
+        safePlay(bgCta.current);
+      } else {
+        safePlay(fgMain.current);
+        safePlay(bgMain.current);
+      }
+    },
+    [t1, ctaDur, hasCta, hasSec, pauseAll],
+  );
 
   // Pause playback whenever batch render starts
   useEffect(() => {
     if (rendering) {
       setPlaying(false);
-      for (const r of [fgMain, fgCta, bgMain, bgCta, reactV, fgSat, bgSat]) {
-        r.current?.pause();
-      }
+      pauseAll();
     }
-  }, [rendering]);
-
-  const hasCta = Boolean(paths.cta && info.cta);
-  const hasSec = Boolean(paths.reaction);
-  const isSatisfying = opts.mode === "satisfying" && hasSec;
-
-  const t1 = info.main.dur / 2;
-  const ctaDur = hasCta && info.cta ? info.cta.dur : 0;
-  const total = info.main.dur + ctaDur;
-  const seg: 1 | 2 | 3 = !hasCta ? 1 : time < t1 ? 1 : time < t1 + ctaDur ? 2 : 3;
-  segRef.current = seg;
-
-  const { main: pathMain, cta: pathCta, reaction: pathReaction } = paths;
+  }, [rendering, pauseAll]);
 
   // Reset playback on source media change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on path changes
   useEffect(() => {
     setPlaying(false);
-    setTime(0);
     setMediaError(false);
-    segRef.current = 1;
-    for (const r of [fgMain, fgCta, bgMain, bgCta, reactV, fgSat, bgSat]) {
-      r.current?.pause();
-      if (r.current) r.current.currentTime = 0;
-    }
-  }, [pathMain, pathCta, pathReaction, opts.mode]);
+    applyTimeline(0, false);
+  }, [pathMain, pathCta, pathReaction, opts.mode, applyTimeline]);
 
   // Chroma key loop draw (only for reaction mode)
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-render frame when reaction clip path changes
@@ -184,7 +224,7 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
     };
   }, [opts.color, opts.similarity, opts.blend, opts.mode, hasSec, playing, seg, pathReaction]);
 
-  // Synchronized playback clock loop
+  // Playback clock: mirrors the active clip into `time`, hands off between segments, loops at the end
   useEffect(() => {
     if (!playing) return;
     let raf = 0;
@@ -192,274 +232,65 @@ export function RealtimePreview({ paths, info, opts }: RealtimePreviewProps) {
       const m = fgMain.current;
       const c = fgCta.current;
       if (!m) return;
+      const publish = (at: number) => {
+        if (Math.abs(at - shownRef.current) >= 0.1) {
+          shownRef.current = at;
+          setTime(at);
+        }
+      };
 
-      // Segment 1: Main video first half (0 -> t1)
-      if (!hasCta || segRef.current === 1) {
+      if (segRef.current === 2) {
+        const cur = c?.currentTime ?? 0;
+        if (!c || c.ended || cur >= ctaDur - 0.05) {
+          applyTimeline(t1 + ctaDur, true);
+        } else {
+          publish(t1 + cur);
+          if (bgCta.current && Math.abs(bgCta.current.currentTime - cur) > 0.08) {
+            bgCta.current.currentTime = cur;
+          }
+        }
+      } else {
         const cur = m.currentTime;
-        if (hasCta && c && cur >= t1) {
-          m.pause();
-          bgMain.current?.pause();
-          m.currentTime = t1;
-          reactV.current?.pause();
-          fgSat.current?.pause();
-          bgSat.current?.pause();
-          c.currentTime = 0;
-          if (bgCta.current) bgCta.current.currentTime = 0;
-          safePlay(c);
-          safePlay(bgCta.current);
-          segRef.current = 2;
-          setTime(t1);
-        } else if (!hasCta && (cur >= total - 0.05 || m.ended)) {
+        // Segment 3 resumes Main at t1, so its clock sits `ctaDur` behind the timeline.
+        const at = segRef.current === 3 ? cur + ctaDur : cur;
+        if (segRef.current === 1 && hasCta && cur >= t1) {
+          applyTimeline(t1, true);
+        } else if (m.ended || cur >= mainDur - 0.05) {
+          applyTimeline(0, false);
           setPlaying(false);
-          setTime(0);
-          segRef.current = 1;
-          m.pause();
-          bgMain.current?.pause();
-          m.currentTime = 0;
-          if (bgMain.current) bgMain.current.currentTime = 0;
-          reactV.current?.pause();
-          fgSat.current?.pause();
-          bgSat.current?.pause();
           return;
         } else {
-          setTime(cur);
+          publish(at);
           if (bgMain.current && Math.abs(bgMain.current.currentTime - cur) > 0.08) {
             bgMain.current.currentTime = cur;
           }
         }
       }
-      // Segment 2: CTA video (t1 -> t1 + ctaDur)
-      else if (segRef.current === 2 && hasCta && c) {
-        const curCta = c.currentTime;
-        if (curCta >= ctaDur - 0.05 || c.ended) {
-          c.pause();
-          bgCta.current?.pause();
-          c.currentTime = ctaDur;
-          if (bgCta.current) bgCta.current.currentTime = ctaDur;
-          m.currentTime = t1;
-          if (bgMain.current) bgMain.current.currentTime = t1;
-          safePlay(m);
-          safePlay(bgMain.current);
-          if (reactV.current) {
-            reactV.current.muted = true;
-            syncTime(reactV.current, t1);
-            safePlay(reactV.current);
-          }
-          if (fgSat.current) {
-            syncTime(fgSat.current, t1);
-            safePlay(fgSat.current);
-          }
-          if (bgSat.current) {
-            syncTime(bgSat.current, t1);
-            safePlay(bgSat.current);
-          }
-          segRef.current = 3;
-          setTime(t1 + ctaDur);
-        } else {
-          setTime(t1 + curCta);
-          if (bgCta.current && Math.abs(bgCta.current.currentTime - curCta) > 0.08) {
-            bgCta.current.currentTime = curCta;
-          }
-        }
-      }
-      // Segment 3: Main video second half (t1 + ctaDur -> total)
-      else if (segRef.current === 3) {
-        const mCur = m.currentTime;
-        const nt = t1 + ctaDur + Math.max(0, mCur - t1);
-        if (nt >= total - 0.05 || m.ended || mCur >= info.main.dur - 0.05) {
-          setPlaying(false);
-          setTime(0);
-          segRef.current = 1;
-          m.pause();
-          bgMain.current?.pause();
-          m.currentTime = 0;
-          if (bgMain.current) bgMain.current.currentTime = 0;
-          if (c) {
-            c.pause();
-            c.currentTime = 0;
-          }
-          if (bgCta.current) {
-            bgCta.current.pause();
-            bgCta.current.currentTime = 0;
-          }
-          reactV.current?.pause();
-          fgSat.current?.pause();
-          bgSat.current?.pause();
-          return;
-        } else {
-          setTime(nt);
-          if (bgMain.current && Math.abs(bgMain.current.currentTime - mCur) > 0.08) {
-            bgMain.current.currentTime = mCur;
-          }
-        }
-      }
-
       raf = requestAnimationFrame(tick);
     };
-
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, t1, ctaDur, total, hasCta, info.main.dur]);
+  }, [playing, applyTimeline, hasCta, t1, ctaDur, mainDur]);
 
-  function seekTo(nt: number) {
-    const m = fgMain.current;
-    const c = fgCta.current;
-    const r = reactV.current;
-    const sFg = fgSat.current;
-    const sBg = bgSat.current;
-    if (!m) return;
-
-    setPlaying(false);
-    m.pause();
-    bgMain.current?.pause();
-    c?.pause();
-    bgCta.current?.pause();
-    r?.pause();
-    sFg?.pause();
-    sBg?.pause();
-
-    if (!hasCta) {
-      m.currentTime = nt;
-      if (bgMain.current) bgMain.current.currentTime = nt;
-      syncTime(r, nt);
-      syncTime(sFg, nt);
-      syncTime(sBg, nt);
-      segRef.current = 1;
-      setTime(nt);
-      return;
-    }
-
-    const ns: 1 | 2 | 3 = nt < t1 ? 1 : nt < t1 + ctaDur ? 2 : 3;
-    segRef.current = ns;
-    if (ns === 1) {
-      m.currentTime = nt;
-      if (bgMain.current) bgMain.current.currentTime = nt;
-      syncTime(r, nt);
-      syncTime(sFg, nt);
-      syncTime(sBg, nt);
-      if (c) c.currentTime = 0;
-      if (bgCta.current) bgCta.current.currentTime = 0;
-    } else if (ns === 2 && c) {
-      c.currentTime = nt - t1;
-      if (bgCta.current) bgCta.current.currentTime = c.currentTime;
-      m.currentTime = t1;
-      if (bgMain.current) bgMain.current.currentTime = t1;
-    } else if (ns === 3) {
-      const mOffset = t1 + (nt - (t1 + ctaDur));
-      m.currentTime = mOffset;
-      if (bgMain.current) bgMain.current.currentTime = mOffset;
-      syncTime(r, mOffset);
-      syncTime(sFg, mOffset);
-      syncTime(sBg, mOffset);
-      if (c) c.currentTime = ctaDur;
-      if (bgCta.current) bgCta.current.currentTime = ctaDur;
-    }
-    setTime(nt);
+  function seekTo(at: number) {
+    applyTimeline(at, false);
   }
 
   function togglePlay() {
-    const m = fgMain.current;
-    const c = fgCta.current;
-    const r = reactV.current;
-    const sFg = fgSat.current;
-    const sBg = bgSat.current;
-    if (!m) return;
-
+    if (!fgMain.current) return;
     if (playing) {
       setPlaying(false);
-      m.pause();
-      bgMain.current?.pause();
-      c?.pause();
-      bgCta.current?.pause();
-      r?.pause();
-      sFg?.pause();
-      sBg?.pause();
+      pauseAll();
       return;
     }
-
-    // If ended or near end, restart from beginning
-    const curT = time >= total - 0.05 ? 0 : time;
-    setTime(curT);
-
-    if (!hasCta) {
-      m.currentTime = curT;
-      if (bgMain.current) bgMain.current.currentTime = curT;
-      safePlay(m);
-      safePlay(bgMain.current);
-      if (r) {
-        r.muted = true;
-        syncTime(r, curT);
-        safePlay(r, (err) => console.error("Reaction play error:", err));
-      }
-      if (sFg) {
-        syncTime(sFg, curT);
-        safePlay(sFg);
-      }
-      if (sBg) {
-        syncTime(sBg, curT);
-        safePlay(sBg);
-      }
-      segRef.current = 1;
-      setPlaying(true);
-      return;
-    }
-
-    const ns: 1 | 2 | 3 = curT < t1 ? 1 : curT < t1 + ctaDur ? 2 : 3;
-    segRef.current = ns;
-    if (ns === 1) {
-      m.currentTime = curT;
-      if (bgMain.current) bgMain.current.currentTime = curT;
-      if (c) c.currentTime = 0;
-      if (bgCta.current) bgCta.current.currentTime = 0;
-      safePlay(m);
-      safePlay(bgMain.current);
-      if (r) {
-        r.muted = true;
-        syncTime(r, curT);
-        safePlay(r, (err) => console.error("Reaction play error:", err));
-      }
-      if (sFg) {
-        syncTime(sFg, curT);
-        safePlay(sFg);
-      }
-      if (sBg) {
-        syncTime(sBg, curT);
-        safePlay(sBg);
-      }
-    } else if (ns === 2 && c) {
-      c.currentTime = curT - t1;
-      if (bgCta.current) bgCta.current.currentTime = curT - t1;
-      safePlay(c);
-      safePlay(bgCta.current);
-    } else if (ns === 3) {
-      const mOffset = t1 + (curT - (t1 + ctaDur));
-      m.currentTime = mOffset;
-      if (bgMain.current) bgMain.current.currentTime = mOffset;
-      safePlay(m);
-      safePlay(bgMain.current);
-      if (r) {
-        r.muted = true;
-        syncTime(r, mOffset);
-        safePlay(r, (err) => console.error("Reaction play error:", err));
-      }
-      if (sFg) {
-        syncTime(sFg, mOffset);
-        safePlay(sFg);
-      }
-      if (sBg) {
-        syncTime(sBg, mOffset);
-        safePlay(sBg);
-      }
-    }
+    applyTimeline(time >= total - 0.05 ? 0 : time, true);
     setPlaying(true);
   }
 
   const src = (p?: string) => (p ? convertFileSrc(p) : "");
   const showCta = hasCta && seg === 2;
-  const W = 1080;
-  const H = 1920;
-  const rightPct = (opts.margin / W) * 100;
-  const bottomPct = (opts.margin / H) * 100;
+  const rightPct = (opts.margin / 1080) * 100;
+  const bottomPct = (opts.margin / 1920) * 100;
 
   return (
     <div className="flex flex-col gap-2">

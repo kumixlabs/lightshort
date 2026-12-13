@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FolderOpen, Loader2, RotateCcw, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 
-import { toastError } from "@kumix/ui/custom/toast";
+import { toastError, toastInfo } from "@kumix/ui/custom/toast";
 import { Alert, AlertDescription, AlertTitle } from "@kumix/ui/reui/alert";
 import { Button } from "@kumix/ui/ui/button";
 import {
@@ -46,7 +46,8 @@ export function BatchQueue({ combos }: BatchQueueProps) {
   const ready = combos.length > 0 && !!outDir;
   const currentCombo = queue && combos[queue.done] ? combos[queue.done] : null;
   const curDur = currentCombo ? currentCombo.m.info.dur + (currentCombo.c?.info.dur ?? 0) : 1;
-  const currentProgress = curDur > 0 && queue ? Math.min(1, Math.max(0, queue.pct / curDur)) : 0;
+  const currentProgress =
+    curDur > 0 && queue ? Math.min(1, Math.max(0, queue.elapsed / curDur)) : 0;
   const overall = queue ? (queue.done + currentProgress) / queue.total : 0;
   const overallPct = Math.round(overall * 100);
 
@@ -64,19 +65,20 @@ export function BatchQueue({ combos }: BatchQueueProps) {
     cancelRequested.current = false;
     setCancelling(false);
     setDialogOpen(true);
-    setQueue({ done: 0, pct: 0, total: combos.length });
+    setQueue({ done: 0, elapsed: 0, total: combos.length });
     setFailures([]);
     setDoneMsg("");
     setError("");
 
     const fails: string[] = [];
+    let completed = 0;
     for (let i = 0; i < combos.length; i++) {
       if (cancelRequested.current) break;
 
       const { m, c, r, name } = combos[i];
       const safeName = name.length > 80 ? name.slice(0, 80) : name;
       const output = joinPath(outDir, `short-${String(i + 1).padStart(3, "0")}_${safeName}.mp4`);
-      setQueue({ done: i, pct: 0, total: combos.length });
+      setQueue({ done: i, elapsed: 0, total: combos.length });
 
       try {
         const args = buildFfmpegArgs(
@@ -86,6 +88,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
           c?.info,
         );
         await composeVideo(args);
+        completed++;
       } catch (e) {
         if (cancelRequested.current || String(e).toLowerCase().includes("cancelled")) {
           cancelRequested.current = true;
@@ -102,6 +105,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
     if (wasCancelled) {
       setDialogOpen(false);
+      toastInfo({ message: t("cancelled", { done: completed, total: combos.length }) });
       return;
     }
 
@@ -245,7 +249,10 @@ export function BatchQueue({ combos }: BatchQueueProps) {
                   <DialogTitle className="text-base font-semibold">{t("failedTitle")}</DialogTitle>
                 </div>
                 <DialogDescription className="min-w-0 text-xs">
-                  {t("failedDescription", { count: failures.length })}
+                  {t("failedDescription", {
+                    failed: failures.length,
+                    done: combos.length - failures.length,
+                  })}
                 </DialogDescription>
               </DialogHeader>
 

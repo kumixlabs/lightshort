@@ -68,7 +68,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
     const unlisten = listen<number>("compose-progress", (e) => {
-      setQueue((q) => (q ? { ...q, pct: e.payload } : q));
+      setQueue((q) => (q ? { ...q, elapsed: e.payload } : q));
     });
     return () => {
       void unlisten.then((f) => f()).catch(() => {});

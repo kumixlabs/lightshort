@@ -42,7 +42,9 @@ describe("compositor", () => {
     expect(mainOnly).toContain("anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=0:10");
 
     const withCta = buildFilter(mockInfo, DEFAULT_OPTS, { cta: { ...silent, dur: 3 } });
-    expect(withCta).toContain("[0:a]asplit=2");
+    expect(withCta).toContain(
+      "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit",
+    );
     expect(withCta).toContain(
       "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=0:3,asetpts=PTS-STARTPTS[cta_a]",
     );
@@ -112,6 +114,11 @@ describe("compositor", () => {
         "testsrc=size=1080x1920:rate=30:duration=1",
         "sine=frequency=880:sample_rate=48000:duration=1",
       );
+      clip(
+        "cta-stereo.mp4",
+        "testsrc=size=1080x1920:rate=30:duration=1",
+        "anullsrc=r=48000:cl=stereo:duration=1",
+      );
       ffmpeg("react.mp4", [
         "-f",
         "lavfi",
@@ -178,7 +185,33 @@ describe("compositor", () => {
           "silent main only",
           [{ main: p("main-silent.mp4"), output: p("c.mp4") }, silent, satisfying],
         ],
+        [
+          "mono 44.1 kHz main + stereo 48 kHz CTA",
+          [
+            { main: p("main-audio.mp4"), cta: p("cta-stereo.mp4"), output: p("e.mp4") },
+            { ...silent, audio: true },
+            DEFAULT_OPTS,
+            { ...cta, audio: true },
+          ],
+        ],
       ];
+
+      // Normalized audio contract of every rendered Short: 48 kHz stereo.
+      const audioFormat = (file: string) =>
+        Bun.spawnSync([
+          "ffprobe",
+          "-v",
+          "error",
+          "-select_streams",
+          "a",
+          "-show_entries",
+          "stream=sample_rate,channels",
+          "-of",
+          "csv=p=0",
+          file,
+        ])
+          .stdout.toString()
+          .trim();
 
       for (const [label, [paths, info, opts, ctaInfo]] of runs) {
         const args = buildFfmpegArgs(paths, info, opts, ctaInfo);
@@ -187,6 +220,9 @@ describe("compositor", () => {
         args[args.indexOf("-crf") + 1] = "30";
         ffmpeg(label, args);
         expect(existsSync(paths.output)).toBe(true);
+        if (Bun.which("ffprobe")) {
+          expect(audioFormat(paths.output)).toBe("48000,2");
+        }
 
         // With a CTA the output is exactly main + CTA long: silence is padded to the video.
         if (ctaInfo && Bun.which("ffprobe")) {

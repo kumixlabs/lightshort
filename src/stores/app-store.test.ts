@@ -62,7 +62,7 @@ const clip: VideoItem = {
   path: "a.mp4",
   info: { w: 1, h: 1, fps: 30, dur: 1, audio: true },
 };
-const render = { done: 0, pct: 0, total: 1 };
+const render = { done: 0, elapsed: 0, total: 1 };
 const persisted = (state: object) => {
   storage["lightshort-settings"] = JSON.stringify({ state, version: 0 });
 };
@@ -88,6 +88,15 @@ describe("app-store", () => {
       updatePendingRestart: false,
       updateError: null,
     });
+  });
+
+  it("shares concurrent update checks", async () => {
+    useStore.setState({ updateAvailable: null });
+    const { checkForUpdates } = useStore.getState();
+    const first = checkForUpdates();
+    expect(checkForUpdates()).toBe(first);
+    await first;
+    expect(check).toHaveBeenCalledTimes(1);
   });
 
   it("resolves the release once per launch", async () => {

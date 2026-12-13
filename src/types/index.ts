@@ -37,7 +37,8 @@ export type PanelKey = "main" | "cta" | "reaction";
 
 export interface QueueProgress {
   done: number;
-  pct: number;
+  /** Seconds of the current render reported by FFmpeg (`out_time`). */
+  elapsed: number;
   total: number;
 }
 

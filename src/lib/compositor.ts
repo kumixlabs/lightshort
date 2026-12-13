@@ -55,13 +55,16 @@ export function buildFilter(
 
   // Float silence so concat never negotiates the real audio down to the source's 8-bit format.
   const SILENCE = "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp";
+  // Every branch enters concat as 48 kHz stereo float: FFmpeg < 7 aborts on mixed
+  // sample rates or channel layouts, and Shorts platforms expect 48 kHz stereo.
+  const NORM = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo";
   // Audio source of the main clip, ready to chain into the next filter.
-  const mainA = main.audio === false ? `${SILENCE},` : "[0:a]";
-  const ctaA = targets.cta?.audio === false ? "[cta_a]" : `[${ctaIdx}:a]`;
-  const ctaSilence =
+  const mainA = main.audio === false ? `${SILENCE},` : `[0:a]${NORM},`;
+  // Audio feeding the CTA slot: the clip's own audio, normalized, or generated silence.
+  const ctaA =
     targets.cta?.audio === false
       ? `${SILENCE},atrim=0:${targets.cta.dur},asetpts=PTS-STARTPTS[cta_a];`
-      : "";
+      : `[${ctaIdx}:a]${NORM}[cta_a];`;
 
   // Blurred + dimmed cover-fit background from `src` (a label the chain continues from).
   const bg = (src: string, out: string) =>
@@ -119,8 +122,8 @@ export function buildFilter(
     ? `${mainA}asplit=2[aa][ab];` +
       `[aa]atrim=0:${t1},asetpts=PTS-STARTPTS[a1];` +
       `[ab]atrim=${t1}:${dur},asetpts=PTS-STARTPTS[a2];` +
-      ctaSilence +
-      `[a1]${ctaA}[a2]concat=n=3:v=0:a=1[aout]`
+      ctaA +
+      `[a1][cta_a][a2]concat=n=3:v=0:a=1[aout]`
     : `${mainA}atrim=0:${dur},asetpts=PTS-STARTPTS[aout]`;
 
   return fullChain + video + audio;

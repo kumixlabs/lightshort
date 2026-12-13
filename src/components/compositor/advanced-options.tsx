@@ -139,20 +139,18 @@ export function AdvancedOptions() {
           </>
         )}
 
-        {/* Satisfying Mode Options */}
-        {opts.mode === "satisfying" && (
-          <div className="text-muted-foreground grid gap-2 text-sm">
-            <span id={blurLabelId}>{t("backgroundBlur", { px: opts.blur })}</span>
-            <Slider
-              aria-labelledby={blurLabelId}
-              min={5}
-              max={60}
-              step={5}
-              value={[opts.blur]}
-              onValueChange={(v) => updateOpts({ blur: num(v) })}
-            />
-          </div>
-        )}
+        {/* Blur applies to the framed background in both modes */}
+        <div className="text-muted-foreground grid gap-2 text-sm">
+          <span id={blurLabelId}>{t("backgroundBlur", { px: opts.blur })}</span>
+          <Slider
+            aria-labelledby={blurLabelId}
+            min={5}
+            max={60}
+            step={5}
+            value={[opts.blur]}
+            onValueChange={(v) => updateOpts({ blur: num(v) })}
+          />
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );
