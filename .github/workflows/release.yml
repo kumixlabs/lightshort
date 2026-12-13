@@ -137,9 +137,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+        uses: oven-sh/setup-bun@v2 # version comes from package.json "packageManager"; do not override
 
       - name: Install Linux system dependencies
         if: matrix.platform == 'ubuntu-24.04'
@@ -214,7 +212,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## LightShort Release"
+            echo "## Release"
             echo ""
             echo "- Platform: \`${{ matrix.name }}\`"
             echo "- Version: \`${{ steps.tauri.outputs.appVersion }}\`"

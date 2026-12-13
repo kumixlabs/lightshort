@@ -17,5 +17,5 @@ assignees: ""
 
 ## Environment (if relevant)
 
-- LightShort version:
+- App version:
 - OS:
