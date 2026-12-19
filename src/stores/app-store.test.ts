@@ -49,6 +49,8 @@ mock.module("@tauri-apps/api/core", () => ({
     cmd === "supports_in_app_updates" ? supportsInAppUpdatesVal : null,
   convertFileSrc: (p: string) => p,
 }));
+const tauri = await import("@/lib/tauri");
+mock.module("@/lib/tauri", () => ({ ...tauri, isDevBuild: false }));
 mock.module("@tauri-apps/plugin-process", () => ({
   relaunch,
   exit: async () => {},

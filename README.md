@@ -33,12 +33,12 @@ LightShort automates the production of vertical short-form content (YouTube Shor
 - **UI Components**: `@kumix/ui`, Base UI, Lucide Icons
 - **Styling**: Tailwind CSS v4 (OKLCH color space)
 - **i18n**: `use-intl` (`messages/en.json`, `messages/id.json`)
-- **Package Manager**: [Bun](https://bun.sh/)
+- **Package Manager**: [Bun](https://bun.sh/) 1.5.0
 
 ## Prerequisites
 
 - [FFmpeg](https://ffmpeg.org) and `ffprobe` installed and accessible from your system `PATH`.
-- [Bun](https://bun.sh/) 1.4+
+- [Bun](https://bun.sh/) 1.5.0
 - [Rust](https://www.rust-lang.org/tools/install) (latest stable)
 
 ## Keyboard Shortcuts

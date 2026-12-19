@@ -30,7 +30,7 @@
     "url": "https://github.com/kumixlabs/lightshort/issues"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@kumix/ui": "^0.10.1",
     "@kumix/utils": "^0.3.1",
@@ -51,7 +51,7 @@
     "@kumix/biome-config": "^0.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -64,7 +64,7 @@
   },
   "engines": {
     "node": ">=24",
-    "bun": ">=1.4.0"
+    "bun": "1.5.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

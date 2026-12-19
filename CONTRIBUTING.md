@@ -10,7 +10,7 @@ This project and everyone participating in it is governed by our [Code of Conduc
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) 1.4.0 or higher
+- [Bun](https://bun.sh/) 1.5.0
 - [Rust](https://rustup.rs) (stable toolchain)
 - [FFmpeg](https://ffmpeg.org) installed and available in `PATH`
 - Platform dependencies for Tauri: see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)

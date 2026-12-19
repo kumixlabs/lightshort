@@ -1,5 +1,7 @@
 # Build commands
 
+Use Bun 1.5.0 as pinned in `package.json` (`packageManager`).
+
 - `bun install` — install deps
 - `bun test` — unit test suite
 - `bun run types:check` — typescript typecheck

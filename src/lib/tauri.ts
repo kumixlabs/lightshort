@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export const isDevBuild = import.meta.env.DEV;
+
 /** True inside the Tauri webview; false in a plain browser (`bun run dev`). */
 export const isTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
