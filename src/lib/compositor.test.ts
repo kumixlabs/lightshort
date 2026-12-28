@@ -43,7 +43,7 @@ describe("compositor", () => {
 
     const withCta = buildFilter(mockInfo, DEFAULT_OPTS, { cta: { ...silent, dur: 3 } });
     expect(withCta).toContain(
-      "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit",
+      "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=0:10",
     );
     expect(withCta).toContain(
       "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=0:3,asetpts=PTS-STARTPTS[cta_a]",
@@ -65,6 +65,7 @@ describe("compositor", () => {
     expect(args).toContain("-filter_complex");
     expect(args).toContain("-pix_fmt");
     expect(args).toContain("yuv420p");
+    expect(args).not.toContain("-y");
     expect(args.at(-1)).toBe("out.mp4");
     expect(args.join(" ")).toContain("[vout]");
     expect(args.join(" ")).toContain("[aout]");
@@ -106,18 +107,18 @@ describe("compositor", () => {
       clip(
         "main-audio.mp4",
         "testsrc=size=1920x1080:rate=30:duration=2",
-        "sine=frequency=440:sample_rate=44100:duration=2",
+        "sine=frequency=440:sample_rate=44100:duration=1.6",
       );
       clip("cta-silent.mp4", "testsrc=size=1080x1920:rate=30:duration=1");
       clip(
         "cta-audio.mp4",
         "testsrc=size=1080x1920:rate=30:duration=1",
-        "sine=frequency=880:sample_rate=48000:duration=1",
+        "sine=frequency=880:sample_rate=48000:duration=0.3",
       );
       clip(
         "cta-stereo.mp4",
         "testsrc=size=1080x1920:rate=30:duration=1",
-        "anullsrc=r=48000:cl=stereo:duration=1",
+        "anullsrc=r=48000:cl=stereo:duration=1.4",
       );
       ffmpeg("react.mp4", [
         "-f",
@@ -140,7 +141,7 @@ describe("compositor", () => {
       const p = (name: string) => join(dir, name);
       const runs: [string, Parameters<typeof buildFfmpegArgs>][] = [
         [
-          "silent main + audio CTA + reaction",
+          "silent main + short CTA audio + reaction",
           [
             {
               main: p("main-silent.mp4"),
@@ -186,7 +187,7 @@ describe("compositor", () => {
           [{ main: p("main-silent.mp4"), output: p("c.mp4") }, silent, satisfying],
         ],
         [
-          "mono 44.1 kHz main + stereo 48 kHz CTA",
+          "short mono 44.1 kHz main audio + long stereo 48 kHz CTA audio",
           [
             { main: p("main-audio.mp4"), cta: p("cta-stereo.mp4"), output: p("e.mp4") },
             { ...silent, audio: true },
@@ -196,23 +197,6 @@ describe("compositor", () => {
         ],
       ];
 
-      // Normalized audio contract of every rendered Short: 48 kHz stereo.
-      const audioFormat = (file: string) =>
-        Bun.spawnSync([
-          "ffprobe",
-          "-v",
-          "error",
-          "-select_streams",
-          "a",
-          "-show_entries",
-          "stream=sample_rate,channels",
-          "-of",
-          "csv=p=0",
-          file,
-        ])
-          .stdout.toString()
-          .trim();
-
       for (const [label, [paths, info, opts, ctaInfo]] of runs) {
         const args = buildFfmpegArgs(paths, info, opts, ctaInfo);
         // Encoding speed/quality is irrelevant to graph validity; keep the check fast.
@@ -221,22 +205,24 @@ describe("compositor", () => {
         ffmpeg(label, args);
         expect(existsSync(paths.output)).toBe(true);
         if (Bun.which("ffprobe")) {
-          expect(audioFormat(paths.output)).toBe("48000,2");
-        }
-
-        // With a CTA the output is exactly main + CTA long: silence is padded to the video.
-        if (ctaInfo && Bun.which("ffprobe")) {
           const probe = Bun.spawnSync([
             "ffprobe",
             "-v",
             "error",
             "-show_entries",
-            "format=duration",
+            "stream=codec_type,duration,sample_rate,channels",
             "-of",
-            "csv=p=0",
+            "json",
             paths.output,
           ]);
-          expect(Number.parseFloat(probe.stdout.toString())).toBeCloseTo(info.dur + ctaInfo.dur, 0);
+          const { streams } = JSON.parse(probe.stdout.toString());
+          expect(streams).toMatchObject([
+            { codec_type: "video" },
+            { codec_type: "audio", sample_rate: "48000", channels: 2 },
+          ]);
+          for (const stream of streams) {
+            expect(Number(stream.duration)).toBeCloseTo(info.dur + (ctaInfo?.dur ?? 0), 1);
+          }
         }
       }
     },

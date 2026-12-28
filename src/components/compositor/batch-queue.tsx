@@ -16,19 +16,18 @@ import {
 import { Progress } from "@kumix/ui/ui/progress";
 import { cancelCompose, composeVideo, openFolder, pickOutputDirectory } from "@/lib/commands";
 import { buildFfmpegArgs } from "@/lib/compositor";
-import { joinPath } from "@/lib/utils";
+import { type combinations, joinPath } from "@/lib/utils";
 import { useStore } from "@/stores/app-store";
-import type { Combo } from "@/types";
 
 interface BatchQueueProps {
-  combos: Combo[];
+  combos: ReturnType<typeof combinations>;
 }
 
 export function BatchQueue({ combos }: BatchQueueProps) {
   const t = useTranslations("BatchQueue");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const cancelRequested = useRef(false);
+  const cancelRequest = useRef<Promise<boolean> | null>(null);
 
   const outDir = useStore((s) => s.outDir);
   const setOutDir = useStore((s) => s.setOutDir);
@@ -44,7 +43,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
   const opts = useStore((s) => s.opts);
 
   const ready = combos.length > 0 && !!outDir;
-  const currentCombo = queue && combos[queue.done] ? combos[queue.done] : null;
+  const currentCombo = queue ? combos.at(queue.done) : null;
   const curDur = currentCombo ? currentCombo.m.info.dur + (currentCombo.c?.info.dur ?? 0) : 1;
   const currentProgress =
     curDur > 0 && queue ? Math.min(1, Math.max(0, queue.elapsed / curDur)) : 0;
@@ -62,7 +61,7 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
   const handleRenderAll = async () => {
     if (!ready || useStore.getState().queue) return;
-    cancelRequested.current = false;
+    cancelRequest.current = null;
     setCancelling(false);
     setDialogOpen(true);
     setQueue({ done: 0, elapsed: 0, total: combos.length });
@@ -72,10 +71,11 @@ export function BatchQueue({ combos }: BatchQueueProps) {
 
     const fails: string[] = [];
     let completed = 0;
+    let wasCancelled = false;
     for (let i = 0; i < combos.length; i++) {
-      if (cancelRequested.current) break;
-
-      const { m, c, r, name } = combos[i];
+      const combo = combos.at(i);
+      if (!combo) break;
+      const { m, c, r, name } = combo;
       const safeName = name.length > 80 ? name.slice(0, 80) : name;
       const output = joinPath(outDir, `short-${String(i + 1).padStart(3, "0")}_${safeName}.mp4`);
       setQueue({ done: i, elapsed: 0, total: combos.length });
@@ -90,16 +90,19 @@ export function BatchQueue({ combos }: BatchQueueProps) {
         await composeVideo(args);
         completed++;
       } catch (e) {
-        if (cancelRequested.current || String(e).toLowerCase().includes("cancelled")) {
-          cancelRequested.current = true;
+        if (String(e) === "cancelled") {
+          wasCancelled = true;
           break;
         }
         fails.push(name);
         console.error(name, e);
       }
+      if (cancelRequest.current && (await cancelRequest.current)) {
+        wasCancelled = i + 1 < combos.length;
+        break;
+      }
     }
 
-    const wasCancelled = cancelRequested.current;
     setQueue(null);
     setCancelling(false);
 
@@ -116,11 +119,19 @@ export function BatchQueue({ combos }: BatchQueueProps) {
     }
   };
 
-  const handleCancel = async () => {
-    if (!queue || cancelling) return;
-    cancelRequested.current = true;
+  const handleCancel = () => {
+    if (!queue || cancelRequest.current) return;
     setCancelling(true);
-    await cancelCompose();
+    cancelRequest.current = cancelCompose().then(
+      () => true,
+      (err) => {
+        console.error(err);
+        cancelRequest.current = null;
+        setCancelling(false);
+        toastError({ message: t("cancelFailed") });
+        return false;
+      },
+    );
   };
 
   return (

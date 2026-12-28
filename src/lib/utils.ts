@@ -1,3 +1,5 @@
+import type { Combo, PanelKey, VideoItem } from "@/types";
+
 export { cn } from "@kumix/utils";
 
 export function basename(path: string): string {
@@ -10,6 +12,25 @@ export function stem(path: string, maxLen = 80): string {
     .replace(/\.[^.]+$/, "")
     .replace(/[^\w-]+/g, "_");
   return sanitized.length > maxLen ? sanitized.slice(0, maxLen) : sanitized;
+}
+
+export function combinations({ main, cta, reaction }: Record<PanelKey, VideoItem[]>) {
+  const columns = reaction.length || 1;
+  const perMain = (cta.length || 1) * columns;
+  const length = main.length * perMain;
+  return {
+    length,
+    at(index: number): Combo | undefined {
+      if (!Number.isInteger(index) || index < 0 || index >= length) return undefined;
+      const m = main[Math.floor(index / perMain)];
+      const c = cta[Math.floor((index % perMain) / columns)];
+      const r = reaction[index % columns];
+      const parts = [stem(m.path)];
+      if (c) parts.push(stem(c.path));
+      if (r) parts.push(stem(r.path));
+      return { m, c, r, name: parts.join("__") };
+    },
+  };
 }
 
 export function joinPath(dir: string, file: string): string {

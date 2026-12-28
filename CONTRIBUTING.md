@@ -73,7 +73,7 @@ docs: update README keyboard shortcuts
 
 Releases are automated via GitHub Actions (`.github/workflows/release.yml`):
 
-1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Update `CHANGELOG.md`.
+1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Run `cargo check --manifest-path src-tauri/Cargo.toml` to refresh `src-tauri/Cargo.lock` and include it in the commit. Add `## [X.Y.Z] - YYYY-MM-DD` to `CHANGELOG.md` so About shows the release date.
 2. Commit, tag `vX.Y.Z`, and push. CI builds Windows (NSIS + portable), macOS (DMG + app updater bundle), and Linux (AppImage + deb), signs updater artifacts, and publishes the GitHub Release.
 3. Users on older versions receive updates via the built-in updater (automatic background download with manual restart confirmation).
 

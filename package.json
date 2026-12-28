@@ -1,7 +1,7 @@
 {
   "name": "lightshort",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "A lightweight tool for creating engaging short-form videos.",
   "author": "Kumix Labs <hai@kumix.io>",
   "license": "MIT",
@@ -31,23 +31,23 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@fontsource-variable/geist": "^5.3.1",
-    "@kumix/ui": "^0.10.1",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@kumix/ui": "^0.11.0",
     "@kumix/utils": "^0.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "use-intl": "^4.16.2",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@kumix/biome-config": "^0.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
@@ -55,12 +55,12 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "bumpp": "^12.3.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=24",

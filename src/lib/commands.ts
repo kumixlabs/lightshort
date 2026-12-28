@@ -16,7 +16,7 @@ export async function composeVideo(args: string[]): Promise<void> {
 
 export async function cancelCompose(): Promise<void> {
   if (!isTauri()) return;
-  return invoke<void>("cancel_compose").catch(() => {});
+  return invoke<void>("cancel_compose");
 }
 
 export async function pickVideos(): Promise<{ items: VideoItem[]; failed: string[] }> {

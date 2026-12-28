@@ -6,17 +6,17 @@ import { useStore } from "@/stores/app-store";
 import type { Combo } from "@/types";
 
 interface ComboNavigatorProps {
-  combos: Combo[];
+  total: number;
   currentCombo?: Combo;
 }
 
-export function ComboNavigator({ combos, currentCombo }: ComboNavigatorProps) {
+export function ComboNavigator({ total, currentCombo }: ComboNavigatorProps) {
   const t = useTranslations("Preview");
   const comboIdx = useStore((s) => s.comboIdx);
   const setComboIdx = useStore((s) => s.setComboIdx);
 
   if (!currentCombo) return null;
-  const safeIdx = Math.min(comboIdx, Math.max(combos.length - 1, 0));
+  const safeIdx = Math.min(comboIdx, Math.max(total - 1, 0));
 
   return (
     <div className="flex items-center justify-between gap-2">
@@ -32,15 +32,15 @@ export function ComboNavigator({ combos, currentCombo }: ComboNavigatorProps) {
           <ChevronLeft className="size-4" />
         </Button>
         <span className="text-muted-foreground truncate text-xs" title={currentCombo.name}>
-          {safeIdx + 1}/{combos.length}: {currentCombo.name}
+          {safeIdx + 1}/{total}: {currentCombo.name}
         </span>
         <Button
           variant="outline"
           size="icon-sm"
           title={t("next")}
           aria-label={t("next")}
-          disabled={safeIdx >= combos.length - 1}
-          onClick={() => setComboIdx((i) => Math.min(combos.length - 1, i + 1))}
+          disabled={safeIdx >= total - 1}
+          onClick={() => setComboIdx((i) => Math.min(total - 1, i + 1))}
         >
           <ChevronRight className="size-4" />
         </Button>

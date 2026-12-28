@@ -5,6 +5,27 @@ All notable changes to LightShort will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5] - 2026-12-28
+
+### Added
+
+- Windows Settings now shows the estimated WebView2 disk cache size and offers **Clear cache** below the update button. Clearing requires confirmation and preserves cookies, local storage, and sign-in data.
+
+### Changed
+
+- Large batches now calculate each combination on demand instead of storing every possible combination in memory.
+- Pinned Bun to 1.5.0. CI and release builds use the version in `package.json`.
+- Updated frontend dependencies, including `@kumix/ui` 0.11.0 and Geist 6.0.1, and refreshed Rust dependencies.
+
+### Fixed
+
+- Short audio tracks now get silence at the end, and long tracks are trimmed to keep the main video and CTA in sync.
+- Render progress no longer jumps to 100% when FFmpeg reports both timestamp fields.
+- Renders now keep existing videos and number duplicate filenames. Failed or cancelled renders no longer leave partial output files.
+- If cancellation fails, the app reports the error and lets you retry.
+- Startup update checks now wait for saved settings to load.
+- Updater tests now exercise the packaged app behavior under Bun 1.5.0.
+
 ## [0.2.4] - 2026-12-13
 
 ### Changed

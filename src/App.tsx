@@ -18,9 +18,8 @@ import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { getDefaultVideoDir, readAppConfig } from "@/lib/commands";
 import { isTauri, supportsInAppUpdates } from "@/lib/tauri";
-import { stem } from "@/lib/utils";
+import { combinations } from "@/lib/utils";
 import { hydrate, useStore } from "@/stores/app-store";
-import type { Combo } from "@/types";
 
 export default function App() {
   useTheme();
@@ -34,35 +33,8 @@ export default function App() {
   const setQueue = useStore((s) => s.setQueue);
   const [configHydrated, setConfigHydrated] = useState(!isTauri());
 
-  // Compute all combinations (Cartesian product with optional CTA / Reaction)
-  const combos: Combo[] = useMemo(() => {
-    const out: Combo[] = [];
-    if (lists.main.length === 0) return out;
-
-    const ctaItems: ((typeof lists.cta)[number] | undefined)[] =
-      lists.cta.length > 0 ? lists.cta : [undefined];
-    const reactionItems: ((typeof lists.reaction)[number] | undefined)[] =
-      lists.reaction.length > 0 ? lists.reaction : [undefined];
-
-    for (const m of lists.main) {
-      for (const c of ctaItems) {
-        for (const r of reactionItems) {
-          const parts = [stem(m.path)];
-          if (c) parts.push(stem(c.path));
-          if (r) parts.push(stem(r.path));
-          out.push({
-            m,
-            c,
-            r,
-            name: parts.join("__"),
-          });
-        }
-      }
-    }
-    return out;
-  }, [lists]);
-
-  const combo = combos[Math.min(comboIdx, Math.max(combos.length - 1, 0))];
+  const combos = useMemo(() => combinations(lists), [lists]);
+  const combo = useMemo(() => combos.at(Math.min(comboIdx, combos.length - 1)), [combos, comboIdx]);
 
   // Listen to Tauri compose progress
   useEffect(() => {
@@ -128,7 +100,7 @@ export default function App() {
   // auto-downloads in background, waits for manual click on "Restart to update"
   // in the title bar before installing.
   useEffect(() => {
-    if (import.meta.env.DEV || !isTauri()) return;
+    if (!configHydrated || import.meta.env.DEV || !isTauri()) return;
     let active = true;
     void supportsInAppUpdates()
       .then((supported) => (supported && active ? useStore.getState().checkForUpdates() : false))
@@ -137,7 +109,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [configHydrated]);
 
   // Show a one-time confirmation toast after restarting into a newly installed version,
   // waiting until disk config hydration finishes so `lastNotifiedVersion` isn't raced.
@@ -213,7 +185,7 @@ export default function App() {
 
                 {/* ===== RIGHT: PREVIEW ===== */}
                 <section className="mx-auto flex w-full max-w-sm min-w-0 flex-col gap-3 lg:sticky lg:top-4 lg:max-w-none">
-                  <ComboNavigator combos={combos} currentCombo={combo} />
+                  <ComboNavigator total={combos.length} currentCombo={combo} />
 
                   {combo ? (
                     <RealtimePreview

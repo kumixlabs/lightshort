@@ -11,6 +11,14 @@ export async function supportsInAppUpdates(): Promise<boolean> {
   return invoke<boolean>("supports_in_app_updates").catch(() => false);
 }
 
+export async function getCacheSize(): Promise<number | null> {
+  return isTauri() ? invoke<number | null>("cache_size") : null;
+}
+
+export function clearCache(): Promise<void> {
+  return invoke<void>("clear_cache");
+}
+
 export async function resetWindowState(): Promise<void> {
   if (!isTauri()) return;
   await invoke<void>("reset_window_state");

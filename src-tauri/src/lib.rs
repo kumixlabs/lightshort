@@ -1,3 +1,4 @@
+mod cache;
 mod snap_layout;
 mod window_state;
 
@@ -5,29 +6,30 @@ use serde_json::json;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 
 #[derive(Default)]
 struct ComposeState {
-    pid: Arc<Mutex<Option<u32>>>,
-    cancelled: Arc<AtomicBool>,
-    running: Arc<AtomicBool>,
+    render: Arc<Mutex<Render>>,
 }
 
-struct ComposeGuard {
-    pid: Arc<Mutex<Option<u32>>>,
-    running: Arc<AtomicBool>,
+#[derive(Default)]
+struct Render {
+    child: Option<Child>,
+    cancelled: bool,
+    running: bool,
 }
+
+struct ComposeGuard(Arc<Mutex<Render>>);
 
 impl Drop for ComposeGuard {
     fn drop(&mut self) {
-        if let Ok(mut slot) = self.pid.lock() {
-            *slot = None;
+        if let Ok(mut render) = self.0.lock() {
+            *render = Render::default();
         }
-        self.running.store(false, Ordering::SeqCst);
     }
 }
 
@@ -212,6 +214,18 @@ pub fn parse_probe(bytes: &[u8]) -> Result<serde_json::Value, String> {
     Ok(json!({ "w": w, "h": h, "fps": fps, "dur": dur, "audio": audio }))
 }
 
+fn progress_seconds(line: &str, pending: &mut Option<u64>) -> Option<f64> {
+    let (key, value) = line.split_once('=')?;
+    // Both keys carry microseconds, including the legacy out_time_ms.
+    match key {
+        "out_time_us" => *pending = value.parse().ok().or(*pending),
+        "out_time_ms" if pending.is_none() => *pending = value.parse().ok(),
+        "progress" => return pending.take().map(|us| us as f64 / 1_000_000.0),
+        _ => {}
+    }
+    None
+}
+
 fn push_stderr_tail(lines: &mut VecDeque<String>, total_bytes: &mut usize, line: &str) {
     let mut entry = line.to_string();
     if entry.len() > MAX_STDERR_TAIL_BYTES {
@@ -262,7 +276,7 @@ fn validate_ffmpeg_args(args: &[String]) -> Result<PathBuf, String> {
     let mut has_filter = false;
     while i < flags.len() {
         match flags[i].as_str() {
-            "-y" | "-nostats" => i += 1,
+            "-nostats" => i += 1,
             "-stream_loop" => {
                 if flags.get(i + 1).map(String::as_str) != Some("-1") {
                     return Err("Invalid -stream_loop value".to_string());
@@ -352,6 +366,25 @@ fn validate_ffmpeg_args(args: &[String]) -> Result<PathBuf, String> {
     Ok(output_path)
 }
 
+fn publish_render(mut temp: tempfile::TempPath, output: &Path) -> std::io::Result<()> {
+    let stem = output.file_stem().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let mut target = output.to_owned();
+    let mut number = 1;
+    loop {
+        match temp.persist_noclobber(&target) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                temp = e.path;
+                number += 1;
+                let mut name = stem.to_owned();
+                name.push(format!(" ({number}).mp4"));
+                target.set_file_name(name);
+            }
+            Err(e) => return Err(e.error),
+        }
+    }
+}
+
 #[tauri::command]
 async fn compose(
     app: tauri::AppHandle,
@@ -363,58 +396,43 @@ async fn compose(
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to prepare output directory: {e}"))?;
     }
-    if state
-        .running
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        return Err("Another render is already in progress".to_string());
-    }
-
-    let pid_slot = Arc::clone(&state.pid);
-    let cancelled = Arc::clone(&state.cancelled);
-    let running = Arc::clone(&state.running);
-    cancelled.store(false, Ordering::SeqCst);
+    let guard = {
+        let mut render = state.render.lock().map_err(|e| e.to_string())?;
+        if render.running {
+            return Err("Another render is already in progress".to_string());
+        }
+        render.running = true;
+        ComposeGuard(Arc::clone(&state.render))
+    };
 
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = ComposeGuard {
-            pid: Arc::clone(&pid_slot),
-            running,
-        };
-
-        if cancelled.load(Ordering::SeqCst) {
-            return Err("cancelled".to_string());
-        }
-
+        let guard = guard;
+        let temp = tempfile::Builder::new()
+            .suffix(".mp4")
+            .tempfile_in(output_path.parent().unwrap_or(Path::new(".")))
+            .map_err(|e| format!("Failed to create temporary output: {e}"))?
+            .into_temp_path();
         let mut cmd = Command::new("ffmpeg");
-        cmd.args(&args)
+        cmd.arg("-y")
+            .args(&args[..args.len() - 1])
+            .arg(&temp)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         no_window(&mut cmd);
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("ffmpeg not found or failed to execute: {e}"))?;
-
-        let pid = child.id();
-        if let Ok(mut slot) = pid_slot.lock() {
-            *slot = Some(pid);
-        }
-        if cancelled.load(Ordering::SeqCst) {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = std::fs::remove_file(&output_path);
-            return Err("cancelled".to_string());
-        }
-
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "failed to capture ffmpeg stdout".to_string())?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| "failed to capture ffmpeg stderr".to_string())?;
+        let (stdout, stderr) = {
+            let mut render = guard.0.lock().map_err(|e| e.to_string())?;
+            if render.cancelled {
+                return Err("cancelled".to_string());
+            }
+            let mut child = cmd
+                .spawn()
+                .map_err(|e| format!("Failed to start ffmpeg: {e}"))?;
+            let stdout = child.stdout.take().expect("piped stdout");
+            let stderr = child.stderr.take().expect("piped stderr");
+            render.child = Some(child);
+            (stdout, stderr)
+        };
 
         let err_handle = std::thread::spawn(move || {
             let mut lines = VecDeque::new();
@@ -425,59 +443,40 @@ async fn compose(
             lines.into_iter().collect::<Vec<_>>().join("\n")
         });
 
+        let mut pending = None;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let secs = line
-                .strip_prefix("out_time_us=")
-                .and_then(|v| v.parse::<f64>().ok())
-                .map(|us| us / 1_000_000.0)
-                .or_else(|| {
-                    line.strip_prefix("out_time_ms=")
-                        .and_then(|v| v.parse::<f64>().ok())
-                        .map(|ms| ms / 1000.0)
-                });
-            if let Some(s) = secs {
+            if let Some(s) = progress_seconds(&line, &mut pending) {
                 let _ = app.emit("compose-progress", s);
             }
         }
 
-        let status = child.wait().map_err(|e| e.to_string())?;
-        if let Ok(mut slot) = pid_slot.lock() {
-            *slot = None;
-        }
-        let is_cancelled = cancelled.load(Ordering::SeqCst);
         let tail = err_handle.join().unwrap_or_default();
-
-        if is_cancelled {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            let _ = std::fs::remove_file(&output_path);
+        let mut render = guard.0.lock().map_err(|e| e.to_string())?;
+        let status = render
+            .child
+            .as_mut()
+            .expect("spawned ffmpeg")
+            .wait()
+            .map_err(|e| e.to_string())?;
+        if render.cancelled {
             return Err("cancelled".to_string());
         }
-
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("ffmpeg error:\n{tail}"))
+        if !status.success() {
+            return Err(format!("ffmpeg error:\n{tail}"));
         }
+        publish_render(temp, &output_path).map_err(|e| format!("Failed to save render: {e}"))
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 fn kill_compose_process(state: &ComposeState) -> Result<(), String> {
-    state.cancelled.store(true, Ordering::SeqCst);
-    let pid = state.pid.lock().map_err(|e| e.to_string())?;
-    if let Some(pid) = *pid {
-        #[cfg(windows)]
-        {
-            let mut cmd = Command::new("taskkill");
-            cmd.args(["/F", "/T", "/PID", &pid.to_string()]);
-            no_window(&mut cmd);
-            let _ = cmd.output();
+    let mut render = state.render.lock().map_err(|e| e.to_string())?;
+    if render.running && !render.cancelled {
+        if let Some(child) = &mut render.child {
+            child.kill().map_err(|e| e.to_string())?;
         }
-        #[cfg(not(windows))]
-        {
-            let _ = Command::new("kill").args(["-9", &pid.to_string()]).output();
-        }
+        render.cancelled = true;
     }
     Ok(())
 }
@@ -580,6 +579,8 @@ pub fn run() {
             open_folder,
             supports_in_app_updates,
             snap_layout::set_maximize_button_rect,
+            cache::cache_size,
+            cache::clear_cache,
             window_state::reset_window_state,
         ])
         .build(tauri::generate_context!())
@@ -645,6 +646,96 @@ mod tests {
     }
 
     #[test]
+    fn progress_emits_once_per_report_in_seconds() {
+        let mut pending = None;
+        let reports = [
+            "out_time_us=1250000",
+            "out_time_ms=1250000",
+            "progress=continue",
+            "out_time_us=N/A",
+            "progress=continue",
+            "out_time_ms=2000000",
+            "progress=end",
+        ];
+        let seconds: Vec<_> = reports
+            .iter()
+            .filter_map(|line| progress_seconds(line, &mut pending))
+            .collect();
+        assert_eq!(seconds, [1.25, 2.0]);
+    }
+
+    #[test]
+    fn cancelling_stops_ffmpeg_and_releases_the_queue() {
+        let mut cmd = Command::new("ffmpeg");
+        cmd.args([
+            "-v",
+            "error",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=32x32:d=5",
+            "-f",
+            "null",
+            "-",
+        ])
+        .stdin(Stdio::null());
+        no_window(&mut cmd);
+        let child = match cmd.spawn() {
+            Ok(child) => child,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Err(e) => panic!("{e}"),
+        };
+        let state = ComposeState::default();
+        let guard = ComposeGuard(Arc::clone(&state.render));
+        *state.render.lock().unwrap() = Render {
+            child: Some(child),
+            running: true,
+            cancelled: false,
+        };
+        kill_compose_process(&state).unwrap();
+        {
+            let mut render = state.render.lock().unwrap();
+            assert!(render.cancelled);
+            assert!(!render.child.as_mut().unwrap().wait().unwrap().success());
+        }
+        drop(guard);
+        let render = state.render.lock().unwrap();
+        assert!(!render.running && !render.cancelled && render.child.is_none());
+    }
+
+    #[test]
+    fn render_never_overwrites_existing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("short.mp4");
+        std::fs::write(&output, b"original").unwrap();
+        for number in [2, 3] {
+            let temp = tempfile::NamedTempFile::new_in(dir.path())
+                .unwrap()
+                .into_temp_path();
+            std::fs::write(&temp, [number]).unwrap();
+            publish_render(temp, &output).unwrap();
+            let saved = dir.path().join(format!("short ({number}).mp4"));
+            assert_eq!(std::fs::read(saved).unwrap(), [number]);
+        }
+        assert_eq!(std::fs::read(output).unwrap(), b"original");
+        assert_eq!(dir.path().read_dir().unwrap().count(), 3);
+    }
+
+    #[test]
+    fn failed_publish_removes_only_the_partial_render() {
+        let dir = tempfile::tempdir().unwrap();
+        let temp = tempfile::NamedTempFile::new_in(dir.path())
+            .unwrap()
+            .into_temp_path();
+        let partial = temp.to_path_buf();
+        let output = dir.path().join("missing/short.mp4");
+        assert!(publish_render(temp, &output).is_err());
+        assert!(!partial.exists());
+        assert!(!output.exists());
+    }
+
+    #[test]
     fn test_validate_ffmpeg_args() {
         let temp_dir =
             std::env::temp_dir().join(format!("lightshort-ffmpeg-{}", std::process::id()));
@@ -654,7 +745,7 @@ mod tests {
         let out = temp_dir.join("out.mp4");
 
         let valid = vec![
-            "-y".into(),
+            "-nostats".into(),
             "-stream_loop".into(),
             "-1".into(),
             "-i".into(),

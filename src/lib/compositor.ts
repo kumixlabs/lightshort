@@ -27,7 +27,7 @@ export interface FilterTargets {
   hasReaction?: boolean;
   ctaIndex?: number;
   reactionIndex?: number;
-  /** Probe of the CTA clip; used to generate silence when it carries no audio stream. */
+  /** Probe of the CTA clip; sets the splice duration even if the audio ends early. */
   cta?: VideoInfo;
 }
 
@@ -58,13 +58,11 @@ export function buildFilter(
   // Every branch enters concat as 48 kHz stereo float: FFmpeg < 7 aborts on mixed
   // sample rates or channel layouts, and Shorts platforms expect 48 kHz stereo.
   const NORM = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo";
-  // Audio source of the main clip, ready to chain into the next filter.
-  const mainA = main.audio === false ? `${SILENCE},` : `[0:a]${NORM},`;
-  // Audio feeding the CTA slot: the clip's own audio, normalized, or generated silence.
-  const ctaA =
-    targets.cta?.audio === false
-      ? `${SILENCE},atrim=0:${targets.cta.dur},asetpts=PTS-STARTPTS[cta_a];`
-      : `[${ctaIdx}:a]${NORM}[cta_a];`;
+  const audioSource = (index: number, info: VideoInfo) =>
+    (info.audio === false ? SILENCE : `[${index}:a]${NORM},asetpts=PTS-STARTPTS,apad`) +
+    `,atrim=0:${info.dur},asetpts=PTS-STARTPTS`;
+  const mainA = audioSource(0, main);
+  const ctaA = targets.cta ? audioSource(ctaIdx, targets.cta) : `[${ctaIdx}:a]${NORM}`;
 
   // Blurred + dimmed cover-fit background from `src` (a label the chain continues from).
   const bg = (src: string, out: string) =>
@@ -119,12 +117,12 @@ export function buildFilter(
     : `[${full}]trim=0:${dur},setpts=PTS-STARTPTS[vout];`;
 
   const audio = hasCta
-    ? `${mainA}asplit=2[aa][ab];` +
+    ? `${mainA},asplit=2[aa][ab];` +
       `[aa]atrim=0:${t1},asetpts=PTS-STARTPTS[a1];` +
       `[ab]atrim=${t1}:${dur},asetpts=PTS-STARTPTS[a2];` +
-      ctaA +
+      `${ctaA}[cta_a];` +
       `[a1][cta_a][a2]concat=n=3:v=0:a=1[aout]`
-    : `${mainA}atrim=0:${dur},asetpts=PTS-STARTPTS[aout]`;
+    : `${mainA}[aout]`;
 
   return fullChain + video + audio;
 }
@@ -136,7 +134,7 @@ export function buildFfmpegArgs(
   cta?: VideoInfo,
 ): string[] {
   const targets: FilterTargets = { hasCta: !!paths.cta, cta };
-  const inputArgs = ["-y", "-i", paths.main];
+  const inputArgs = ["-i", paths.main];
   let next = 1;
   if (paths.cta) {
     targets.ctaIndex = next++;

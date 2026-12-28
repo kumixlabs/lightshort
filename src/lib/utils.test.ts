@@ -1,8 +1,24 @@
 import { describe, expect, test } from "bun:test";
 
-import { basename, formatBytes, formatDuration, joinPath, stem } from "./utils";
+import { basename, combinations, formatBytes, formatDuration, joinPath, stem } from "./utils";
 
 describe("utils", () => {
+  test("batch lookup preserves main, CTA and secondary order without expanding the product", () => {
+    const clips = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        path: `${prefix}${i}.mp4`,
+        info: { w: 90, h: 160, fps: 30, dur: 1, audio: false },
+      }));
+    const main = clips("m", 100);
+    const batch = combinations({ main, cta: clips("c", 50), reaction: clips("r", 50) });
+    expect(batch.length).toBe(250000);
+    expect(batch.at(2501)?.name).toBe("m1__c0__r1");
+    expect(batch.at(249999)?.name).toBe("m99__c49__r49");
+    expect(batch.at(250000)).toBeUndefined();
+    expect(combinations({ main, cta: [], reaction: [] }).at(2)?.name).toBe("m2");
+    expect(combinations({ main: [], cta: [], reaction: [] }).at(0)).toBeUndefined();
+  });
+
   test("basename handles unix and windows paths", () => {
     expect(basename("/path/to/video.mp4")).toBe("video.mp4");
     expect(basename("C:\\videos\\sub\\clip.mov")).toBe("clip.mov");
